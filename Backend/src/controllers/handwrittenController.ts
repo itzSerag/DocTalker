@@ -17,7 +17,7 @@ const getGeminiModel = () => {
 };
 
 export const uploadHandwrittenPDF = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    const file = req.file;
+    const file = req.file || (Array.isArray(req.files) ? req.files[0] : undefined);
     const currUser = req.user;
 
     if (!currUser) {
@@ -131,7 +131,7 @@ export const uploadHandwrittenPDF = catchAsync(async (req: Request, res: Respons
 });
 
 export const uploadHandwrittenPic = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    const file = req.file;
+    const file = req.file || (Array.isArray(req.files) ? req.files[0] : undefined);
     const currUser = req.user;
 
     if (!currUser) {

@@ -10,6 +10,15 @@ export interface ExtractedChunk {
 }
 
 export const splitTextIntoChunks = (text: string, chunkSize: number = 512, chunkOverlap: number = 50): string[] => {
+    if (
+        !Number.isInteger(chunkSize) ||
+        !Number.isInteger(chunkOverlap) ||
+        chunkSize <= 0 ||
+        chunkOverlap < 0 ||
+        chunkOverlap >= chunkSize
+    ) {
+        throw new Error('Chunk size must be positive and overlap must be smaller than the chunk size.');
+    }
     if (!text || text.trim().length === 0) return [];
 
     const chunks: string[] = [];
@@ -27,6 +36,28 @@ export const splitTextIntoChunks = (text: string, chunkSize: number = 512, chunk
         startIndex += chunkSize - chunkOverlap;
     }
 
+    return chunks;
+};
+
+export const extractPdfChunks = async (buffer: Buffer, fileName: string): Promise<ExtractedChunk[]> => {
+    const chunks: ExtractedChunk[] = [];
+    let pageNumber = 0;
+    await pdfParse(buffer, {
+        pagerender: async (page) => {
+            const currentPage = ++pageNumber;
+            const content = await page.getTextContent({ normalizeWhitespace: true });
+            let previousY: number | undefined;
+            let text = '';
+            for (const item of content.items) {
+                if (typeof item.str !== 'string') continue;
+                const y = item.transform?.[5];
+                text += previousY !== undefined && y !== previousY ? `\n${item.str}` : ` ${item.str}`;
+                previousY = y;
+            }
+            chunks.push(...splitTextIntoChunks(text).map((chunk) => ({ chunk, pageNumber: currentPage, fileName })));
+            return text;
+        },
+    });
     return chunks;
 };
 
@@ -60,8 +91,7 @@ export const processDocumentFile = async (fileName: string, fileKey: string): Pr
     const chunksWithPage: ExtractedChunk[] = [];
 
     if (ext === '.pdf') {
-        const pdfData = await pdfParse(buffer);
-        fullText = pdfData.text || '';
+        return extractPdfChunks(buffer, fileName);
     } else if (ext === '.docx' || ext === '.doc') {
         const docxData = await mammoth.extractRawText({ buffer });
         fullText = docxData.value || '';

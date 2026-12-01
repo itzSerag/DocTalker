@@ -57,14 +57,14 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <main className="relative min-h-screen flex items-center justify-center p-4 bg-slate-950 font-sans antialiased">
+    <main className="relative min-h-screen flex items-center justify-center p-4 bg-canvas font-sans antialiased">
       <HeroScene />
-      <section className="relative z-10 w-full max-w-[420px] rounded-2xl p-8 bg-slate-900/80 backdrop-blur-2xl border border-slate-800/80 shadow-2xl">
-        <div className="w-12 h-12 rounded-xl bg-indigo-600/15 border border-indigo-500/20 flex items-center justify-center mb-5">
+      <section className="relative z-10 w-full max-w-[420px] rounded-2xl p-8 bg-surface-0/80 backdrop-blur-2xl border border-slate-800/80 shadow-2xl">
+        <div className="w-12 h-12 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5">
           {requested ? (
-            <KeyRound className="text-indigo-300" />
+            <KeyRound className="text-brand-300" />
           ) : (
-            <Mail className="text-indigo-300" />
+            <Mail className="text-brand-300" />
           )}
         </div>
         <h1 className="text-2xl font-bold text-white tracking-tight">
@@ -104,13 +104,14 @@ export function ForgotPasswordPage() {
             </label>
             <input
               id="reset-email"
+              aria-label="Email address"
               type="email"
               autoComplete="email"
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               disabled={requested}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500 disabled:text-slate-400"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-brand-500 disabled:text-slate-400"
               placeholder="name@company.com"
             />
           </div>
@@ -134,7 +135,7 @@ export function ForgotPasswordPage() {
                   onChange={(event) =>
                     setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm tracking-[0.35em] text-white outline-none focus:border-indigo-500"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm tracking-[0.35em] text-white outline-none focus:border-brand-500"
                   placeholder="••••••"
                 />
               </div>
@@ -147,13 +148,14 @@ export function ForgotPasswordPage() {
                 </label>
                 <input
                   id="new-password"
+                  aria-label="New password"
                   type="password"
                   autoComplete="new-password"
                   minLength={8}
                   required
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-indigo-500"
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-brand-500"
                   placeholder="At least 8 characters"
                 />
               </div>
@@ -162,7 +164,7 @@ export function ForgotPasswordPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full rounded-xl bg-brand-600 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-500 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {loading ? (
               <>
@@ -185,7 +187,7 @@ export function ForgotPasswordPage() {
               setError(null);
               setMessage(null);
             }}
-            className="mt-4 w-full text-center text-xs font-medium text-indigo-300 hover:text-white"
+            className="mt-4 w-full text-center text-xs font-medium text-brand-300 hover:text-white"
           >
             Use a different email
           </button>

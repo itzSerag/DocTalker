@@ -5,6 +5,7 @@ export interface IMessage {
     role: 'user' | 'assistant';
     content: string;
     model?: string;
+    citations?: { rawText: string; pageNumber?: number | null; fileName?: string }[];
     createdAt?: Date;
 }
 
@@ -26,6 +27,7 @@ const messageSchema = new Schema<IMessage>(
         role: { type: String, enum: ['user', 'assistant'], default: 'user', required: true },
         content: { type: String, required: true },
         model: { type: String },
+        citations: [{ rawText: String, pageNumber: Number, fileName: String }],
     },
     { timestamps: true }
 );

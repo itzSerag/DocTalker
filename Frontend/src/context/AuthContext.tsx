@@ -7,6 +7,7 @@ import React, {
   useRef,
 } from "react";
 import { authApi, type User } from "../api/authApi";
+import axios from "axios";
 
 interface AuthContextType {
   user: User | null;
@@ -43,7 +44,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setUser(res.user || null);
       }
     } catch (error) {
-      if (requestId === sessionRequestId.current) {
+      if (
+        requestId === sessionRequestId.current &&
+        axios.isAxiosError(error) &&
+        error.response?.status === 401
+      ) {
         localStorage.removeItem("token");
         setUser(null);
       }
@@ -64,9 +69,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
           setLoading(false);
         }
       })
-      .catch(() => {
+      .catch((error) => {
         if (isCurrent && requestId === sessionRequestId.current) {
-          localStorage.removeItem("token");
+          if (axios.isAxiosError(error) && error.response?.status === 401)
+            localStorage.removeItem("token");
           setUser(null);
           setLoading(false);
         }
@@ -121,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       localStorage.removeItem("token");
       setUser(null);
+      setLoading(false);
     }
   };
 

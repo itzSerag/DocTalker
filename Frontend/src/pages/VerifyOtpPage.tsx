@@ -142,19 +142,19 @@ export const VerifyOtpPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans antialiased">
+    <div className="relative min-h-screen bg-canvas text-slate-100 flex items-center justify-center p-4 font-sans antialiased">
       <HeroScene />
 
       <div className="relative z-10 w-full max-w-md animate-scale-in">
-        <div className="rounded-2xl p-8 bg-slate-900/70 backdrop-blur-2xl border border-slate-800/80 shadow-2xl text-center">
+        <div className="rounded-2xl p-8 bg-surface-0/70 backdrop-blur-2xl border border-slate-800/80 shadow-2xl text-center">
           {/* Icon */}
-          <div className="w-14 h-14 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 mx-auto flex items-center justify-center mb-5 shadow-lg shadow-indigo-600/10">
-            <ShieldCheck size={28} className="text-indigo-400" />
+          <div className="w-14 h-14 rounded-2xl bg-brand-600/10 border border-brand-500/20 mx-auto flex items-center justify-center mb-5 shadow-lg shadow-brand-600/10">
+            <ShieldCheck size={28} className="text-brand-400" />
           </div>
 
           {/* Brand */}
           <Link to="/" className="inline-flex items-center gap-2 mb-4 group">
-            <div className="w-6 h-6 rounded bg-indigo-600 flex items-center justify-center font-bold text-xs text-white">
+            <div className="w-6 h-6 rounded bg-brand-600 flex items-center justify-center font-bold text-xs text-white">
               DT
             </div>
             <span className="font-bold text-sm tracking-tight text-white">
@@ -207,7 +207,7 @@ export const VerifyOtpPage: React.FC = () => {
                   value={digit}
                   onChange={(e) => handleDigitChange(idx, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(idx, e)}
-                  className="w-11 h-14 text-center text-xl font-bold rounded-xl bg-slate-950/70 border border-slate-700/60 text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/50 outline-none transition-all"
+                  className="w-11 h-14 text-center text-xl font-bold rounded-xl bg-slate-950/70 border border-slate-700/60 text-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500/50 outline-none transition-all"
                 />
               ))}
             </div>
@@ -215,7 +215,7 @@ export const VerifyOtpPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading || digits.join("").length !== 6}
-              className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-indigo-600/25 group"
+              className="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed text-white py-3 rounded-xl text-sm font-semibold transition-all shadow-lg shadow-brand-600/25 group"
             >
               {loading ? (
                 <>
@@ -239,7 +239,7 @@ export const VerifyOtpPage: React.FC = () => {
             <button
               onClick={handleResend}
               disabled={resending || cooldown > 0}
-              className="flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex items-center gap-1.5 text-brand-400 hover:text-brand-300 font-semibold disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               <RefreshCw
                 size={13}

@@ -1,3 +1,4 @@
+import { renderMarkdown } from "../utils/renderMarkdown";
 import React, {
   useState,
   useRef,
@@ -21,38 +22,26 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { chatApi, type ChatMessage } from "../api/chatApi";
+import { readEvents } from "../utils/eventStream";
+import { useAuth } from "../context/AuthContext";
 
 interface ChatPanelProps {
   chatId?: string | null;
   onOpenUploadModal: (
     tab: "file" | "folder" | "web" | "youtube" | "ocr",
   ) => void;
-  onJumpToPage: (page: number) => void;
+  onJumpToPage: (page: number, fileName?: string) => void;
   className?: string;
 }
 
 const MODEL_OPTIONS = [
-  { id: "openai", label: "OpenAI GPT-4o", badge: "Fast" },
-  { id: "gemini-text", label: "Gemini 3.5 Flash", badge: "Multimodal" },
+  { id: "openai", label: "OpenAI", badge: "Text" },
+  { id: "gemini-text", label: "Gemini", badge: "Text" },
 ];
 
 interface MessageBubbleProps {
   msg: ChatMessage;
-  onCitationClick: (page: number) => void;
-}
-
-function renderMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(
-      /`([^`]+)`/g,
-      "<code class='bg-surface-3/80 text-brand-300 px-1.5 py-0.5 rounded text-xs font-mono'>$1</code>",
-    )
-    .replace(/\n\n/g, "</p><p class='mt-2.5'>")
-    .replace(/\n\* /g, "</p><ul class='list-disc pl-5 my-2 space-y-1'><li>")
-    .replace(/\n- /g, "</p><ul class='list-disc pl-5 my-2 space-y-1'><li>")
-    .replace(/\n/g, "<br/>");
+  onCitationClick: (page: number, fileName?: string) => void;
 }
 
 const MessageBubble: React.FC<MessageBubbleProps> = ({
@@ -66,10 +55,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     (msg.content.toLowerCase().includes("fetch failed") ||
       msg.content.toLowerCase().includes("could not be generated"));
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(msg.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
 
   return (
@@ -138,12 +131,19 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
             {msg.citations.map((c, i) => (
               <button
                 key={i}
-                onClick={() => onCitationClick(c.page ?? 1)}
+                onClick={() =>
+                  onCitationClick(c.pageNumber ?? c.page ?? 1, c.fileName)
+                }
                 className="citation-chip inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20 hover:bg-amber-500/20 transition"
-                title={c.snippet}
+                title={c.rawText || c.snippet}
               >
                 <FileText size={10} />
-                <span>Page {c.page}</span>
+                <span>
+                  {c.fileName ? `${c.fileName} · ` : ""}
+                  {(c.pageNumber ?? c.page)
+                    ? `Page ${c.pageNumber ?? c.page}`
+                    : "Source"}
+                </span>
               </button>
             ))}
           </div>
@@ -153,7 +153,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
         {!isUser && !isError && (
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity pt-0.5"
+            className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-opacity pt-0.5"
           >
             {copied ? (
               <>
@@ -177,6 +177,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onJumpToPage,
   className = "",
 }) => {
+  const { refreshUser } = useAuth();
   const [chatMessages, setChatMessages] = useState<{
     chatId: string | null;
     items: ChatMessage[];
@@ -205,6 +206,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   const [showAttachMenu, setShowAttachMenu] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  useEffect(() => () => requestRef.current?.abort(), []);
 
   // Load chat messages when active chatId changes
   useEffect(() => {
@@ -218,7 +221,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       .then((res) => {
         if (!isCurrent) return;
         if (res.chat && res.chat.messages) {
-          const formatted: ChatMessage[] = res.chat.messages.map((m: any) => ({
+          const formatted: ChatMessage[] = res.chat.messages.map((m) => ({
             role: m.role,
             content: m.content,
             model: m.model,
@@ -251,7 +254,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   const handleSend = async () => {
     const text = input.trim();
-    if (!text || loading) return;
+    if (!text || loading || loadingHistory) return;
 
     if (!chatId) {
       onOpenUploadModal("file");
@@ -263,113 +266,81 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     setInput("");
     setLoading(true);
 
+    const controller = new AbortController();
+    requestRef.current = controller;
+    const botMessageId = `assistant-${Date.now()}`;
     try {
       const response = await chatApi.streamQuery(
         chatId,
         text,
         selectedModel as "openai" | "gemini-text",
+        controller.signal,
       );
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder("utf-8");
-      if (!reader) throw new Error("No stream reader available");
-
-      const botMessageId = `assistant-${Date.now()}`;
-      let buffer = "";
-
-      // Add a placeholder message for the assistant with unique ID
+      if (!response.body) throw new Error("No response stream available.");
       setMessages((prev) => [
         ...prev,
         {
           _id: botMessageId,
           role: "assistant",
-          model: selectedModel as ChatMessage["model"],
+          model: selectedModel,
           content: "",
           citations: [],
         },
       ]);
-
-      let done = false;
-      while (!done) {
-        const { value, done: readerDone } = await reader.read();
-        done = readerDone;
-        if (value) {
-          buffer += decoder.decode(value, { stream: true });
-          const parts = buffer.split("\n\n");
-          buffer = parts.pop() || "";
-
-          for (const part of parts) {
-            if (part.startsWith("event: metadata")) {
-              const dataLine = part
-                .split("\n")
-                .find((l) => l.startsWith("data: "));
-              if (dataLine) {
-                try {
-                  const data = JSON.parse(dataLine.replace("data: ", ""));
-                  if (data.topChunks) {
-                    const citations = data.topChunks.map(
-                      (c: any, idx: number) => ({
-                        documentId: `doc-${idx}`,
-                        page: c.pageNumber || 1,
-                        snippet: c.rawText,
-                      }),
-                    );
-                    setMessages((prev) =>
-                      prev.map((msg) =>
-                        msg._id === botMessageId ? { ...msg, citations } : msg,
-                      ),
-                    );
-                  }
-                } catch {
-                  // ignore JSON parse error
-                }
-              }
-            } else if (part.startsWith("event: end")) {
-              done = true;
-            } else if (part.startsWith("data: ")) {
-              const dataStr = part.replace("data: ", "");
-              if (dataStr === "[DONE]") {
-                done = true;
-                continue;
-              }
-              try {
-                const data = JSON.parse(dataStr);
-                if (data.chunk) {
-                  setMessages((prev) =>
-                    prev.map((msg) =>
-                      msg._id === botMessageId
-                        ? { ...msg, content: msg.content + data.chunk }
-                        : msg,
-                    ),
-                  );
-                }
-              } catch {
-                // Ignore parse errors on partial chunks
-              }
-            }
-          }
+      let completed = false;
+      for await (const event of readEvents(response.body)) {
+        if (controller.signal.aborted) return;
+        if (event.event === "end" || event.data === "[DONE]") {
+          completed = true;
+          break;
         }
+        const data = JSON.parse(event.data) as {
+          message?: string;
+          chunk?: string;
+          topChunks?: NonNullable<ChatMessage["citations"]>;
+        };
+        if (event.event === "error")
+          throw new Error(
+            data.message ||
+              "The response could not be generated. Please try again.",
+          );
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg._id === botMessageId
+              ? {
+                  ...msg,
+                  content: msg.content + (data.chunk || ""),
+                  citations: data.topChunks ?? msg.citations,
+                }
+              : msg,
+          ),
+        );
       }
+      if (!completed)
+        throw new Error("The connection was interrupted. Please try again.");
+      void refreshUser().catch(() => {});
     } catch (err) {
-      console.error(err);
+      if (controller.signal.aborted) return;
+      const message =
+        err instanceof Error
+          ? err.message
+          : "The response could not be generated. Please try again.";
       setMessages((prev) => [
-        ...prev,
+        ...prev.filter((msg) => msg._id !== botMessageId || msg.content),
         {
           role: "assistant",
-          model: selectedModel as ChatMessage["model"],
-          content:
-            err instanceof Error
-              ? err.message
-              : "The response could not be generated. Please try again.",
+          content: `The response could not be generated: ${message}`,
+          model: selectedModel,
         },
       ]);
+      setInput(text);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleSend();
     }
@@ -380,14 +351,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
   return (
     <div
-      className={`flex flex-col h-full select-none bg-surface-0 border-l border-white/[0.08] ${className}`}
+      className={`flex flex-col h-full min-w-0 bg-surface-0 border-l border-white/[0.08] ${className}`}
     >
       {/* ── Top Bar ── */}
       <div className="flex items-center justify-between px-4 h-14 shrink-0 border-b border-white/[0.08] bg-surface-0/90 backdrop-blur-sm">
         <div className="flex items-center gap-2.5">
           <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
           <span className="text-xs font-semibold tracking-tight text-slate-200">
-            Assistant Studio
+            Ask your sources
           </span>
         </div>
 
@@ -456,7 +427,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             </h3>
             <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
               {chatId
-                ? "Ask natural questions. DocTalker cites exact pages and retrieves context using hybrid vector embeddings."
+                ? "Ask a question, get a summary, or explore an idea. Check the source excerpts alongside each answer."
                 : "Upload a PDF, link a website or YouTube video, or import notes to begin."}
             </p>
 
@@ -524,6 +495,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       <div className="p-4 shrink-0 border-t border-white/[0.08] bg-surface-0/60 backdrop-blur-sm">
         <div className="relative rounded-2xl border border-white/10 bg-surface-1/80 shadow-lg focus-within:border-brand-500/60 focus-within:ring-1 focus-within:ring-brand-500/20 transition-all">
           <textarea
+            aria-label="Ask a question about your sources"
+            maxLength={10000}
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -611,7 +584,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               </span>
               <button
                 onClick={handleSend}
-                disabled={!input.trim() || loading}
+                disabled={!input.trim() || loading || loadingHistory}
                 className="flex items-center justify-center h-7 w-7 rounded-lg bg-brand-600 hover:bg-brand-500 text-white disabled:opacity-30 disabled:cursor-not-allowed shadow-sm transition"
                 id="btn-send-message"
                 title="Send query"

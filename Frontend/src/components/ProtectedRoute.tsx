@@ -12,7 +12,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const location = useLocation();
 
   // Show a full-screen spinner while auth state is being determined
-  if (loading) {
+  if (loading && !user) {
     return (
       <div
         className="flex items-center justify-center min-h-screen"

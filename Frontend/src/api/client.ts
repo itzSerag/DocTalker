@@ -21,17 +21,18 @@ export const API_BASE_URL = getApiBaseUrl();
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true, // Sends and receives the HTTP-only auth cookie
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
-// Request interceptor: Attach JWT Bearer token if available
+// Request interceptor: Attach JWT Bearer token if available and handle FormData
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    // When sending FormData, let the browser/axios set multipart/form-data with proper boundary
+    if (config.data instanceof FormData && config.headers) {
+      delete config.headers["Content-Type"];
     }
     return config;
   },

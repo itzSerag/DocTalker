@@ -4,6 +4,7 @@
   "private": true,
   "description": "DocTalker AI Document Assistant - Monorepo (Backend & Frontend)",
   "scripts": {
+    "test": "npm --prefix Backend test",
     "start": "npm run dev:frontend",
     "dev": "npm run dev:frontend",
     "dev:backend": "npm --prefix Backend run dev",

@@ -56,6 +56,9 @@ export const sendTestMarketingEmail = catchAsync(async (req: Request, res: Respo
     if (!req.user) {
         return next(new AppError('User not authenticated', 401));
     }
+    if (req.user.subscription !== 'admin') {
+        return next(new AppError('Only administrators can send marketing emails.', 403));
+    }
 
     const { toEmail, headline, bodyParagraphs, badge, ctaText, ctaUrl, discountCode } = req.body;
     const targetEmail = toEmail || req.user.email;

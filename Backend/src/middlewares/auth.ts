@@ -39,6 +39,17 @@ export const auth = async (req: Request, _res: Response, next: NextFunction): Pr
 
         // Automatically check and reset daily limits if day changed
         await user.resetDailyCountersIfNeeded();
+        if (
+            user.subscription !== 'free' &&
+            user.subscription_Expires_Date &&
+            user.subscription_Expires_Date < new Date()
+        ) {
+            user.subscription = 'free';
+            user.queryMax = 50;
+            user.maxUploadRequest = 5;
+            user.subscription_Expires_Date = null;
+            await user.save({ validateBeforeSave: false });
+        }
 
         req.user = user;
         return next();
@@ -49,7 +60,7 @@ export const auth = async (req: Request, _res: Response, next: NextFunction): Pr
         if (error.name === 'TokenExpiredError') {
             return next(new AppError('Token has expired. Please log in again.', 401));
         }
-        return next(new AppError(`Authentication error: ${error.message}`, 401));
+        return next(error);
     }
 };
 

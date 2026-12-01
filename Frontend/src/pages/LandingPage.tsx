@@ -6,13 +6,13 @@ import {
   Globe,
   Video,
   PenTool,
-  Check,
   Sparkles,
   ChevronRight,
   Menu,
   X,
   Layers,
 } from "lucide-react";
+import { PricingCards } from "../components/PricingCards";
 import HeroScene from "../components/3d/HeroScene";
 
 interface ModalityDemo {
@@ -96,59 +96,6 @@ const DEMOS: ModalityDemo[] = [
   },
 ];
 
-const PRICING_PLANS = [
-  {
-    name: "Free Starter",
-    price: "$0",
-    desc: "Essential document chat for students and occasional readers.",
-    features: [
-      "50 monthly queries",
-      "5 document slots",
-      "PDF, DOCX & Web Ingestion",
-      "Exact page citations",
-      "Community support",
-    ],
-    highlight: false,
-    cta: "Start Free",
-    link: "/signup",
-  },
-  {
-    name: "Pro Researcher",
-    price: "$12",
-    period: "/ month",
-    badge: "Most Popular",
-    desc: "Built for researchers, analysts, and students handling heavy workloads.",
-    features: [
-      "1,000 monthly queries",
-      "Unlimited document slots",
-      "All 4 modalities: PDF, YouTube, Web & OCR",
-      "OpenAI & Gemini dual-model engine",
-      "Priority embedding indexing",
-      "Export chat & citations to Markdown",
-    ],
-    highlight: true,
-    cta: "Upgrade to Pro",
-    link: "/signup",
-  },
-  {
-    name: "Team & Enterprise",
-    price: "$49",
-    period: "/ month",
-    desc: "Collaborative workspaces with dedicated infrastructure and security.",
-    features: [
-      "Unlimited queries",
-      "Shared team folders & workspaces",
-      "Dedicated high-speed embedding throughput",
-      "Custom S3 bucket connection",
-      "SOC2-compliant storage",
-      "Priority 24/7 engineering support",
-    ],
-    highlight: false,
-    cta: "Contact Sales",
-    link: "/signup",
-  },
-];
-
 export const LandingPage: React.FC = () => {
   const [activeDemo, setActiveDemo] = useState<ModalityDemo>(DEMOS[0]);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -179,7 +126,7 @@ export const LandingPage: React.FC = () => {
               href="#interactive-demo"
               className="text-sm font-medium text-slate-400 transition hover:text-slate-200"
             >
-              Live Demo
+              Examples
             </a>
             <a
               href="#how-it-works"
@@ -277,14 +224,14 @@ export const LandingPage: React.FC = () => {
           {/* Badge */}
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-400/25 bg-brand-500/10 px-3.5 py-1 text-xs font-semibold text-brand-300 backdrop-blur-sm">
             <Sparkles size={12} className="text-amber-400" />
-            <span>Next-Gen Multimodal Document Intelligence</span>
+            <span>A calmer way to work with your sources</span>
           </div>
 
           {/* Headline */}
           <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl md:text-7xl">
-            Your Documents. <br />
+            Less searching. <br />
             <span className="bg-gradient-to-r from-brand-300 via-brand-400 to-amber-300 bg-clip-text text-transparent">
-              Now They Talk Back.
+              More understanding.
             </span>
           </h1>
 
@@ -292,7 +239,7 @@ export const LandingPage: React.FC = () => {
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg sm:leading-8">
             Upload dense PDFs, paste YouTube lecture URLs, import web articles,
             or snap handwritten meeting notes. Chat with pinpoint footnotes that
-            jump straight to source lines.
+            help you check the original source.
           </p>
 
           {/* CTA Group */}
@@ -308,7 +255,7 @@ export const LandingPage: React.FC = () => {
               href="#interactive-demo"
               className="btn btn-secondary btn-lg border-white/10 bg-surface-1/60 px-6 py-3 text-sm font-medium backdrop-blur-sm hover:bg-surface-2"
             >
-              <span>Explore Interactive Demo</span>
+              <span>Explore example conversations</span>
             </a>
           </div>
 
@@ -367,7 +314,7 @@ export const LandingPage: React.FC = () => {
                     {demo.id === "pdf" &&
                       "Index multi-hundred page documents with vector embeddings and instant page footnotes."}
                     {demo.id === "youtube" &&
-                      "Automated transcript extraction with jump-to-second video timestamps."}
+                      "Turn available video transcripts into searchable text."}
                     {demo.id === "handwritten" &&
                       "Vision AI reads whiteboards, handwritten meeting notes, and formulas."}
                     {demo.id === "web" &&
@@ -393,10 +340,10 @@ export const LandingPage: React.FC = () => {
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                Interactive Showcase
+                Example conversations
               </span>
               <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                See How DocTalker Understands Knowledge
+                See what a conversation could look like
               </h2>
             </div>
 
@@ -428,7 +375,7 @@ export const LandingPage: React.FC = () => {
                 <span className="h-3 w-3 rounded-full bg-amber-500/80" />
                 <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
                 <span className="ml-3 text-xs font-mono text-slate-500">
-                  doctalker.ai/workspace/live-session
+                  Illustrative example · sample content
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -533,10 +480,10 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-6 sm:px-8">
           <div className="text-center max-w-xl mx-auto mb-16">
             <span className="text-xs font-bold uppercase tracking-wider text-brand-400">
-              Architectural Rigor
+              From source to insight
             </span>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Zero Hallucinations. Pure Grounding.
+              Find answers. Keep the context.
             </h2>
           </div>
 
@@ -544,17 +491,17 @@ export const LandingPage: React.FC = () => {
             {[
               {
                 step: "01",
-                title: "Unified Ingestion",
+                title: "Bring your sources",
                 desc: "Documents, YouTube videos, and photos are cleaned, tokenized, and split into overlapping semantic chunks.",
               },
               {
                 step: "02",
-                title: "Vector Embedding Matrix",
+                title: "Find the relevant passages",
                 desc: "High-dimensional embeddings index every sentence into cosine similarity vectors for ultra-fast retrieval.",
               },
               {
                 step: "03",
-                title: "Grounded Synthesis",
+                title: "Ask and explore",
                 desc: "State-of-the-art LLMs synthesize answers strictly constrained to top matching chunks, citing exact page numbers.",
               },
             ].map((st) => (
@@ -582,7 +529,7 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-6 sm:px-8">
           <div className="text-center max-w-xl mx-auto mb-16">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Transparent Investment
+              Plans that fit your research
             </span>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
               Simple, Predictable Plans
@@ -592,71 +539,7 @@ export const LandingPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="grid gap-8 md:grid-cols-3">
-            {PRICING_PLANS.map((plan) => (
-              <div
-                key={plan.name}
-                className={`relative flex flex-col justify-between rounded-3xl border p-8 transition-all ${
-                  plan.highlight
-                    ? "border-brand-500/50 bg-gradient-to-b from-brand-950/40 via-surface-0 to-surface-0 shadow-brand-md"
-                    : "border-white/[0.08] bg-surface-0/50 hover:border-white/20"
-                }`}
-              >
-                {plan.badge && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                    <span className="rounded-full bg-brand-500 px-3.5 py-1 text-2xs font-bold uppercase tracking-wider text-white shadow-sm">
-                      {plan.badge}
-                    </span>
-                  </div>
-                )}
-
-                <div>
-                  <h3 className="text-lg font-bold text-white">{plan.name}</h3>
-                  <div className="mt-4 flex items-baseline gap-1">
-                    <span className="text-4xl font-extrabold tracking-tight text-white">
-                      {plan.price}
-                    </span>
-                    {plan.period && (
-                      <span className="text-xs text-slate-400">
-                        {plan.period}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-3 text-xs text-slate-400 leading-relaxed">
-                    {plan.desc}
-                  </p>
-
-                  <ul className="mt-8 space-y-3.5 border-t border-white/[0.08] pt-6">
-                    {plan.features.map((feat, idx) => (
-                      <li
-                        key={idx}
-                        className="flex items-center gap-2.5 text-xs text-slate-300"
-                      >
-                        <Check
-                          size={14}
-                          className="shrink-0 text-emerald-400"
-                        />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-8 pt-4">
-                  <Link
-                    to={plan.link}
-                    className={`btn w-full justify-center text-xs font-semibold py-2.5 ${
-                      plan.highlight
-                        ? "btn-primary shadow-brand-sm"
-                        : "btn-secondary border-white/10 hover:bg-surface-2"
-                    }`}
-                  >
-                    {plan.cta}
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
+          <PricingCards />
         </div>
       </section>
 

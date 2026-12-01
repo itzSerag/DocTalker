@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import slugify from 'slugify';
+import { randomUUID } from 'crypto';
 import DocumentModel from '../models/Document';
 import Chat from '../models/Chat';
 import { uploadFile, uploadFolder } from '../services/aws';
@@ -8,7 +9,7 @@ import catchAsync from '../utils/catchAsync';
 
 // Handle single file upload
 export const fileUpload = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    const file = req.file;
+    const file = req.file || (Array.isArray(req.files) ? req.files[0] : undefined);
     const currUser = req.user;
 
     if (!currUser) {
@@ -18,8 +19,11 @@ export const fileUpload = catchAsync(async (req: Request, res: Response, next: N
     if (!file) {
         return next(new AppError('Please upload a file', 400));
     }
+    if (Array.isArray(req.files) && req.files.length !== 1) {
+        return next(new AppError('Upload exactly one file, or use a folder chat for multiple files.', 400));
+    }
 
-    const userFolder = `${currUser._id}/`;
+    const userFolder = `${currUser._id}/${randomUUID()}/`;
     const uploadResult = await uploadFile(file.originalname, file.buffer, file.mimetype, userFolder);
 
     const documentDoc = new DocumentModel({
@@ -65,13 +69,16 @@ export const folderUpload = catchAsync(async (req: Request, res: Response, next:
         return next(new AppError('User not authenticated', 401));
     }
 
-    const files = (req.files as Express.Multer.File[]) || [];
+    const files = (req.files as Express.Multer.File[]) || (req.file ? [req.file] : []);
     if (!files || files.length === 0) {
         return next(new AppError('No files uploaded', 400));
     }
 
     const folderName = req.body.folderName || `folder_${Date.now()}`;
-    const { locations, keys } = await uploadFolder(files, currUser._id.toString(), folderName);
+    if (typeof folderName !== 'string' || !folderName.trim() || folderName.length > 80) {
+        return next(new AppError('Folder name must contain between 1 and 80 characters.', 400));
+    }
+    const { locations, keys } = await uploadFolder(files, currUser._id.toString(), randomUUID());
 
     const documentDoc = new DocumentModel({
         FileName: folderName,

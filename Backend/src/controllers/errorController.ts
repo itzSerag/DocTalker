@@ -27,6 +27,7 @@ export const globalErrorHandler: ErrorRequestHandler = (
     res: Response,
     _next: NextFunction
 ): void => {
+    if (res.headersSent) return _next(err);
     let error = { ...err };
     error.message = err.message || 'Something went wrong';
     error.statusCode = err.statusCode || 500;
@@ -38,6 +39,16 @@ export const globalErrorHandler: ErrorRequestHandler = (
     if (err.name === 'ValidationError') error = handleValidationErrorDB(err);
     if (err.name === 'JsonWebTokenError') error = handleJWTError();
     if (err.name === 'TokenExpiredError') error = handleJWTExpiredError();
+    if (err.type === 'entity.parse.failed') error = new AppError('Request body must contain valid JSON.', 400);
+    if (err.type === 'entity.too.large') error = new AppError('Request body is too large.', 413);
+    if (err.name === 'MulterError') {
+        error = new AppError(
+            err.code === 'LIMIT_FILE_SIZE'
+                ? 'Each file must be 50 MB or smaller.'
+                : 'Too many files or invalid upload fields.',
+            400
+        );
+    }
 
     // Clean logging: Only dump stack trace for genuine 500 server bugs, NOT normal 4xx user errors
     if (error.statusCode >= 500 && !err.isOperational) {
@@ -64,7 +75,10 @@ export const globalErrorHandler: ErrorRequestHandler = (
     res.status(error.statusCode).json({
         status: error.status,
         statusCode: error.statusCode,
-        message: error.message,
+        message:
+            error.statusCode >= 500 && !error.isOperational && process.env.NODE_ENV === 'production'
+                ? 'Something went wrong. Please try again later.'
+                : error.message,
         ...(process.env.NODE_ENV === 'development' && error.statusCode >= 500 ? { stack: err.stack, error: err } : {}),
     });
 };

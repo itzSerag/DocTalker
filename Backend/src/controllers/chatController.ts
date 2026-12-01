@@ -15,9 +15,14 @@ export const createChat = catchAsync(async (req: Request, res: Response, next: N
     }
 
     const { documentId, chatName } = req.body;
+    if (chatName !== undefined && (typeof chatName !== 'string' || chatName.length > 120)) {
+        return next(new AppError('Chat name must be a string of up to 120 characters.', 400));
+    }
 
     // If documentId provided, validate it exists and belongs to user
     if (documentId) {
+        const ownedChat = await Chat.exists({ _id: { $in: req.user.chats }, documentId });
+        if (!ownedChat) return next(new AppError('Document not found or access denied', 404));
         const doc = await Document.findById(documentId);
         if (!doc) {
             return next(new AppError('Document not found', 404));
@@ -169,7 +174,7 @@ export const updateChat = catchAsync(async (req: Request, res: Response, next: N
         return next(new AppError('Cannot find this chat', 404));
     }
 
-    if (!chatName || chatName.trim() === '') {
+    if (typeof chatName !== 'string' || chatName.trim() === '' || chatName.length > 120) {
         return next(new AppError('Chat name cannot be empty', 400));
     }
 
@@ -193,6 +198,9 @@ export const starMessage = catchAsync(async (req: Request, res: Response, next: 
         return next(new AppError('Both chatId and messageId are required', 400));
     }
 
+    if (!req.user.chats.some((id) => id.toString() === String(chatId))) {
+        return next(new AppError('Chat not found or access denied', 404));
+    }
     const chat = await Chat.findById(chatId);
     if (!chat) {
         return next(new AppError('Chat not found', 404));

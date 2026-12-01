@@ -59,18 +59,18 @@ export const SignupPage: React.FC = () => {
   };
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center p-4 py-10 bg-slate-950 font-sans antialiased selection:bg-indigo-500/30">
+    <div className="relative min-h-screen flex items-center justify-center p-4 py-10 bg-canvas font-sans antialiased selection:bg-brand-500/30">
       <HeroScene />
 
       <div className="relative z-10 w-full max-w-[420px] animate-scale-in">
-        <div className="rounded-2xl p-8 bg-slate-900/70 backdrop-blur-2xl border border-slate-800/80 shadow-2xl">
+        <div className="rounded-2xl p-8 bg-surface-0/70 backdrop-blur-2xl border border-slate-800/80 shadow-2xl">
           {/* Brand */}
           <div className="text-center mb-8">
             <Link
               to="/"
               className="inline-flex items-center gap-3 mb-5 group transition-transform hover:scale-105"
             >
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-bold text-sm text-white shadow-lg shadow-indigo-600/30">
+              <div className="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center font-bold text-sm text-white shadow-lg shadow-brand-600/30">
                 DT
               </div>
               <span className="font-extrabold text-2xl tracking-tight text-white">
@@ -79,7 +79,7 @@ export const SignupPage: React.FC = () => {
             </Link>
 
             <div className="mb-4">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+              <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-brand-400 border border-brand-500/20">
                 Free — 50 Queries Included
               </span>
             </div>
@@ -144,7 +144,7 @@ export const SignupPage: React.FC = () => {
                 <label className="block text-xs font-semibold mb-2 text-slate-300">
                   First name <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex items-center gap-3 px-3 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/50 transition-all">
+                <div className="flex items-center gap-3 px-3 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 transition-all">
                   <UserIcon size={16} className="text-slate-500 shrink-0" />
                   <input
                     type="text"
@@ -160,7 +160,7 @@ export const SignupPage: React.FC = () => {
                 <label className="block text-xs font-semibold mb-2 text-slate-300">
                   Last name
                 </label>
-                <div className="flex items-center gap-3 px-3 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/50 transition-all">
+                <div className="flex items-center gap-3 px-3 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 transition-all">
                   <input
                     type="text"
                     value={lastName}
@@ -176,9 +176,10 @@ export const SignupPage: React.FC = () => {
               <label className="block text-xs font-semibold mb-2 text-slate-300">
                 Email address <span className="text-rose-500">*</span>
               </label>
-              <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/50 transition-all">
+              <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 transition-all">
                 <Mail size={16} className="text-slate-500 shrink-0" />
                 <input
+                  aria-label="Email address"
                   type="email"
                   required
                   value={email}
@@ -194,9 +195,10 @@ export const SignupPage: React.FC = () => {
               <label className="block text-xs font-semibold mb-2 text-slate-300">
                 Password <span className="text-rose-500">*</span>
               </label>
-              <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/50 transition-all">
+              <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-950/50 border border-slate-700/50 rounded-xl focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500/50 transition-all">
                 <Lock size={16} className="text-slate-500 shrink-0" />
                 <input
+                  aria-label="New password"
                   type="password"
                   required
                   value={password}
@@ -211,7 +213,7 @@ export const SignupPage: React.FC = () => {
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center justify-center gap-2 w-full py-3 mt-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-indigo-600/25 disabled:opacity-50 disabled:cursor-not-allowed group"
+              className="flex items-center justify-center gap-2 w-full py-3 mt-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-brand-600/25 disabled:opacity-50 disabled:cursor-not-allowed group"
               id="btn-signup-submit"
             >
               {loading ? (
@@ -250,7 +252,7 @@ export const SignupPage: React.FC = () => {
               Already have an account?{" "}
               <Link
                 to="/login"
-                className="font-semibold text-indigo-400 hover:text-indigo-300 transition-colors"
+                className="font-semibold text-brand-400 hover:text-brand-300 transition-colors"
               >
                 Sign in
               </Link>

@@ -9,6 +9,7 @@ import { UploadModal } from "../components/UploadModal";
 import { PricingModal } from "../components/PricingModal";
 import { MobileHeader } from "../components/layout/MobileHeader";
 import { chatApi } from "../api/chatApi";
+import { useAuth } from "../context/AuthContext";
 
 interface ChatItem {
   id: string;
@@ -16,6 +17,7 @@ interface ChatItem {
 }
 
 export function WorkspacePage() {
+  const { refreshUser } = useAuth();
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [chatsLoading, setChatsLoading] = useState(true);
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
@@ -24,6 +26,11 @@ export function WorkspacePage() {
   );
   const [documentFiles, setDocumentFiles] = useState<WorkspaceSourceFile[]>([]);
   const [loadedChatId, setLoadedChatId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [citation, setCitation] = useState<{
+    page: number;
+    fileName?: string;
+  } | null>(null);
 
   // Mobile layout state
   const [mobileView, setMobileView] = useState<"document" | "chat">("chat");
@@ -40,6 +47,7 @@ export function WorkspacePage() {
   const fetchChats = useCallback(async (selectChatId?: string) => {
     try {
       setChatsLoading(true);
+      setError(null);
       const res = await chatApi.getAllChats();
       const allChats = res.allChats || [];
       setChats(allChats);
@@ -57,6 +65,7 @@ export function WorkspacePage() {
       }
     } catch (err) {
       console.error("Failed to load user chats:", err);
+      setError("We couldn’t load your conversations. Please try again.");
     } finally {
       setChatsLoading(false);
     }
@@ -96,6 +105,7 @@ export function WorkspacePage() {
       .catch((err) => {
         console.error("Failed to fetch chat details:", err);
         if (isMounted) {
+          setError("We couldn’t load this source. Please try again.");
           setDocumentFiles([]);
           setLoadedChatId(activeChatId);
         }
@@ -118,7 +128,8 @@ export function WorkspacePage() {
     handleOpenUploadModal("file");
   };
 
-  const handleJumpToPage = (_page: number) => {
+  const handleJumpToPage = (page: number, fileName?: string) => {
+    setCitation({ page, fileName });
     setMobileView("document");
   };
 
@@ -143,12 +154,13 @@ export function WorkspacePage() {
     setIsUploadModalOpen(false);
     // Refresh chats and switch to newly created chat
     await fetchChats(newChatId);
+    void refreshUser().catch(() => {});
     setMobileView("chat");
   };
 
   return (
     <div
-      className="flex flex-col lg:flex-row w-screen h-screen overflow-hidden antialiased font-sans"
+      className="workspace flex flex-col lg:flex-row w-full h-dvh overflow-hidden antialiased font-sans"
       style={{
         background: "var(--color-canvas)",
         color: "var(--color-text-primary)",
@@ -170,63 +182,100 @@ export function WorkspacePage() {
         activeChatId={activeChatId}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onSelectChat={(id) => setActiveChatId(id)}
+        onSelectChat={(id) => {
+          setActiveChatId(id);
+          setCitation(null);
+          setError(null);
+        }}
         onNewChat={handleNewChat}
         onOpenUpload={() => handleOpenUploadModal("file")}
         onOpenPricing={() => setIsPricingModalOpen(true)}
       />
 
       {/* Workspace Area */}
-      <main className="flex-1 flex overflow-hidden relative">
-        {/* Document Viewer:
+      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative lg:p-4 lg:gap-3">
+        <div className="hidden lg:flex items-center justify-between px-1 pb-1">
+          <div>
+            <p className="text-xs text-slate-400">YOUR RESEARCH SPACE</p>
+            <h1 className="text-lg font-semibold">Read. Ask. Understand.</h1>
+          </div>
+          <button className="btn btn-secondary btn-md" onClick={handleNewChat}>
+            Add a source
+          </button>
+        </div>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-200"
+          >
+            <span>{error}</span>
+            <button className="underline" onClick={() => void fetchChats()}>
+              Retry
+            </button>
+          </div>
+        )}
+        <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden lg:rounded-2xl lg:border lg:border-white/10">
+          {/* Document Viewer:
             - Desktop: visible flex-1
             - Mobile: visible only if mobileView === 'document' */}
-        <div
-          className={`flex-1 h-full overflow-hidden ${
-            mobileView === "document" ? "flex" : "hidden lg:flex"
-          }`}
-        >
-          <DocumentViewer
-            key={activeChatId || "empty-workspace"}
-            chatId={activeChatId}
-            documentTitle={documentName}
-            files={
-              activeChatId && loadedChatId === activeChatId ? documentFiles : []
-            }
-            isLoading={Boolean(activeChatId && loadedChatId !== activeChatId)}
-          />
-        </div>
+          <div
+            className={`flex-1 min-w-0 h-full overflow-hidden ${
+              mobileView === "document" ? "flex" : "hidden lg:flex"
+            }`}
+          >
+            <DocumentViewer
+              key={activeChatId || "empty-workspace"}
+              chatId={activeChatId}
+              documentTitle={documentName}
+              files={
+                activeChatId && loadedChatId === activeChatId
+                  ? documentFiles
+                  : []
+              }
+              isLoading={Boolean(activeChatId && loadedChatId !== activeChatId)}
+              citation={citation}
+              onAddSource={handleNewChat}
+            />
+          </div>
 
-        {/* AI Chat Workspace:
+          {/* AI Chat Workspace:
             - Desktop: fixed/flex side panel (w-[420px] to w-[480px])
             - Mobile: visible only if mobileView === 'chat' (w-full) */}
-        <div
-          className={`h-full overflow-hidden lg:w-[440px] xl:w-[480px] shrink-0 ${
-            mobileView === "chat" ? "w-full flex flex-1" : "hidden lg:flex"
-          }`}
-        >
-          <ChatPanel
-            chatId={activeChatId}
-            onOpenUploadModal={handleOpenUploadModal}
-            onJumpToPage={handleJumpToPage}
-          />
+          <div
+            className={`h-full overflow-hidden lg:w-[440px] xl:w-[480px] shrink-0 ${
+              mobileView === "chat"
+                ? "w-full flex lg:w-[400px] xl:w-[460px]"
+                : "hidden lg:flex"
+            }`}
+          >
+            <ChatPanel
+              key={activeChatId || "empty-chat"}
+              chatId={activeChatId}
+              onOpenUploadModal={handleOpenUploadModal}
+              onJumpToPage={handleJumpToPage}
+            />
+          </div>
         </div>
       </main>
 
       {/* Multimodal Upload & Extraction Modal */}
-      <UploadModal
-        key={uploadModalTab}
-        isOpen={isUploadModalOpen}
-        initialTab={uploadModalTab}
-        onClose={() => setIsUploadModalOpen(false)}
-        onUploadSuccess={handleUploadSuccess}
-      />
+      {isUploadModalOpen && (
+        <UploadModal
+          key={uploadModalTab}
+          isOpen={isUploadModalOpen}
+          initialTab={uploadModalTab}
+          onClose={() => setIsUploadModalOpen(false)}
+          onUploadSuccess={handleUploadSuccess}
+        />
+      )}
 
       {/* Stripe Pricing & Subscription Modal */}
-      <PricingModal
-        isOpen={isPricingModalOpen}
-        onClose={() => setIsPricingModalOpen(false)}
-      />
+      {isPricingModalOpen && (
+        <PricingModal
+          isOpen={isPricingModalOpen}
+          onClose={() => setIsPricingModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

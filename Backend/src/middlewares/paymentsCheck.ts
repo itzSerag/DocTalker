@@ -15,7 +15,7 @@ export const paymentsCheck = (req: Request, _res: Response, next: NextFunction):
     const productName =
         req.body?.product?.name || (typeof req.body?.product === 'string' ? req.body.product : null) || req.body?.name;
 
-    if (!productName) {
+    if (typeof productName !== 'string' || !Object.hasOwn(SUBSCRIPTION_PRICES, productName)) {
         return next(new AppError('Subscription product name not provided', 400));
     }
 

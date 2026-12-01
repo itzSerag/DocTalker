@@ -1,3 +1,4 @@
+import { validateCheckout } from '../utils/validateCheckout';
 import { Request, Response, NextFunction } from 'express';
 import Stripe from 'stripe';
 import Payment from '../models/Payment';
@@ -72,12 +73,15 @@ export const paymentSuccess = catchAsync(async (req: Request, res: Response, nex
     }
 
     const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const subscription = (session.metadata?.subscription_name || 'Gold') as 'Gold' | 'Premium';
 
     const payment = await Payment.findOne({ session_id: sessionId });
     if (!payment) {
         return next(new AppError('Payment record not found', 404));
     }
+    const subscription = validateCheckout(session, payment);
+
+    // A checkout return can be replayed; never extend its original entitlement.
+    const purchasedAt = payment.createdAt?.getTime() || Date.now();
 
     let queryMax = 50;
     let maxUploadRequest = 5;
@@ -85,23 +89,32 @@ export const paymentSuccess = catchAsync(async (req: Request, res: Response, nex
     if (subscription === 'Gold') {
         queryMax = 200;
         maxUploadRequest = 30;
-        payment.subscription_Expires_Date = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000);
+        payment.subscription_Expires_Date ||= new Date(purchasedAt + 31 * 24 * 60 * 60 * 1000);
     } else if (subscription === 'Premium') {
         queryMax = 500;
         maxUploadRequest = 50;
-        payment.subscription_Expires_Date = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+        payment.subscription_Expires_Date ||= new Date(purchasedAt + 90 * 24 * 60 * 60 * 1000);
     }
 
     await payment.save();
 
-    await User.findByIdAndUpdate(payment.user, {
-        $set: {
-            subscription,
-            queryMax,
-            maxUploadRequest,
-            subscription_Expires_Date: payment.subscription_Expires_Date,
+    await User.findOneAndUpdate(
+        {
+            _id: payment.user,
+            $or: [
+                { subscription_Expires_Date: null },
+                { subscription_Expires_Date: { $lte: payment.subscription_Expires_Date } },
+            ],
         },
-    });
+        {
+            $set: {
+                subscription,
+                queryMax,
+                maxUploadRequest,
+                subscription_Expires_Date: payment.subscription_Expires_Date,
+            },
+        }
+    );
 
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     return res.redirect(`${frontendUrl}/app?payment=success&tier=${subscription}`);

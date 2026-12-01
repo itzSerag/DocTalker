@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Download, ExternalLink, FileText, FolderOpen } from "lucide-react";
 import { documentApi } from "../api/documentApi";
 
@@ -17,6 +17,8 @@ interface DocumentViewerProps {
   documentTitle?: string;
   files?: WorkspaceSourceFile[];
   isLoading?: boolean;
+  citation?: { page: number; fileName?: string } | null;
+  onAddSource?: () => void;
 }
 
 export const DocumentViewer: React.FC<DocumentViewerProps> = ({
@@ -24,12 +26,23 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   documentTitle,
   files = [],
   isLoading = false,
+  citation,
+  onAddSource,
 }) => {
-  const [activeFileKey, setActiveFileKey] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    key: string;
+    citation: typeof citation;
+  } | null>(null);
+  const activeFileKey =
+    selection?.citation === citation ? selection?.key : null;
+  const citationIndex = files.findIndex(
+    (file) => file.FileName === citation?.fileName,
+  );
   const selectedIndex = files.findIndex(
     (file, index) => `${file.FileName}:${index}` === activeFileKey,
   );
-  const activeIndex = selectedIndex < 0 ? 0 : selectedIndex;
+  const activeIndex =
+    selectedIndex < 0 ? Math.max(0, citationIndex) : selectedIndex;
   const activeFile = files[activeIndex];
   const isPdf = activeFile?.FileName.toLowerCase().endsWith(".pdf");
   const previewKey = `${chatId || ""}:${activeIndex}`;
@@ -43,6 +56,13 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   const currentPreviewError =
     previewError?.key === previewKey ? previewError.message : null;
   const previewUrl = preview?.key === previewKey ? preview.url : null;
+  const textRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (citation)
+      textRef.current
+        ?.querySelector(`[data-page="${citation.page}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [citation, activeIndex]);
 
   useEffect(() => {
     if (!chatId || !activeFile || !isPdf) return;
@@ -73,7 +93,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   }, [chatId, activeIndex, activeFile, isPdf, previewKey]);
 
   return (
-    <section className="flex h-full min-w-0 flex-col bg-canvas text-slate-100">
+    <section className="flex h-full w-full min-w-0 flex-col bg-canvas text-slate-100">
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-0/90 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {files.length > 1 ? (
@@ -125,7 +145,9 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           {files.map((file, index) => (
             <button
               key={`${file.FileName}-${index}`}
-              onClick={() => setActiveFileKey(`${file.FileName}:${index}`)}
+              onClick={() =>
+                setSelection({ key: `${file.FileName}:${index}`, citation })
+              }
               className={`max-w-56 truncate rounded-lg px-3 py-1.5 text-xs transition ${index === activeIndex ? "bg-brand-500/20 text-brand-200 ring-1 ring-brand-400/40" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}
               title={file.FileName}
             >
@@ -135,7 +157,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         </nav>
       )}
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div ref={textRef} className="min-h-0 flex-1 overflow-auto">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Loading your source…
@@ -152,20 +174,28 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
               Upload a document, add a web source, or start a folder chat. Your
               actual source and its extracted text will appear here.
             </p>
+            <button
+              onClick={onAddSource}
+              className="btn btn-primary btn-lg mt-6"
+            >
+              Add your first source
+            </button>
           </div>
         ) : isPdf ? (
           previewUrl ? (
             <div className="relative h-full w-full bg-canvas flex flex-col">
               <iframe
-                key={previewUrl}
-                src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`}
+                key={`${previewUrl}:${citation?.page || 1}`}
+                src={`${previewUrl}#page=${citation?.page || 1}&toolbar=1&navpanes=0&view=FitH`}
                 title={activeFile.FileName}
                 className="h-full w-full flex-1 border-0"
               />
             </div>
           ) : (
             <div className="flex h-full min-h-80 flex-col items-center justify-center gap-3 text-sm text-slate-400">
-              <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+              {!currentPreviewError && (
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+              )}
               <span>
                 {currentPreviewError || "Rendering document preview…"}
               </span>
@@ -175,6 +205,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
           <article className="mx-auto max-w-3xl space-y-4 px-5 py-8 sm:px-10">
             {activeFile.Chunks.map((chunk, index) => (
               <section
+                data-page={chunk.pageNumber}
                 key={`${chunk.fileName || activeFile.FileName}-${index}`}
                 className="rounded-xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"
               >

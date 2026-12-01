@@ -3,7 +3,14 @@
  * Returns a value between -1.0 and 1.0 (or 0 if magnitude is 0).
  */
 export const cosineSimilarity = (vecA: number[], vecB: number[]): number => {
-    if (!vecA || !vecB || vecA.length === 0 || vecB.length === 0) {
+    if (
+        !vecA ||
+        !vecB ||
+        vecA.length === 0 ||
+        vecA.length !== vecB.length ||
+        !vecA.every(Number.isFinite) ||
+        !vecB.every(Number.isFinite)
+    ) {
         return 0;
     }
 

@@ -21,7 +21,13 @@ export interface ChatMessage {
 export interface ChatThread {
   _id: string;
   title?: string;
-  documentId?: string;
+  chatName?: string;
+  documentId?:
+    | string
+    | {
+        FileName: string;
+        Files: import("../components/DocumentViewer").WorkspaceSourceFile[];
+      };
   messages: ChatMessage[];
   createdAt: string;
   updatedAt: string;
@@ -62,7 +68,7 @@ export const chatApi = {
   getChat: async (chatId: string) => {
     const res = await apiClient.get<{
       status: string;
-      theChat?: any;
+      theChat?: ChatThread;
       data?: { chat: ChatThread };
     }>(`/chat/${chatId}`);
     return {
@@ -105,6 +111,7 @@ export const chatApi = {
     chatId: string,
     queryText: string,
     modelType: "openai" | "gemini-text" = "openai",
+    signal?: AbortSignal,
   ) => {
     // We use native fetch to handle the stream
     const baseURL = apiClient.defaults.baseURL || "/api";
@@ -123,6 +130,7 @@ export const chatApi = {
       },
       body: JSON.stringify({ chatId, query: queryText, modelType }),
       credentials: "include", // essential for cookies
+      signal,
     });
 
     if (!response.ok) {

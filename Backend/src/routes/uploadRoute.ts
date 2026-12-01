@@ -9,18 +9,10 @@ import { isUserValid } from '../middlewares/userChecks/isValid';
 const router = Router();
 
 // Single file upload
-router.post('/upload', auth, isUserValid, checkUploadRequest, upload.single('file'), checkFileType, fileUpload);
+router.post('/upload', auth, isUserValid, checkUploadRequest, upload.any(), checkFileType, fileUpload);
 
 // Folder / multi-file upload
-router.post(
-    '/uploadfolder',
-    auth,
-    isUserValid,
-    upload.array('files', 20),
-    checkUploadRequest,
-    checkFileType,
-    folderUpload
-);
+router.post('/uploadfolder', auth, isUserValid, upload.any(), checkUploadRequest, checkFileType, folderUpload);
 
 // Trigger processing and embeddings generation for a document
 router.post('/process', auth, isUserValid, processController.handler);

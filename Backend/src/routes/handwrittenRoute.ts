@@ -7,8 +7,8 @@ import { isUserValid } from '../middlewares/userChecks/isValid';
 
 const router = Router();
 
-router.post('/uploadpdf', auth, isUserValid, checkUploadRequest, upload.single('file'), uploadHandwrittenPDF);
+router.post('/uploadpdf', auth, isUserValid, checkUploadRequest, upload.any(), uploadHandwrittenPDF);
 
-router.post('/uploadPic', auth, isUserValid, checkUploadRequest, upload.single('file'), uploadHandwrittenPic);
+router.post('/uploadPic', auth, isUserValid, checkUploadRequest, upload.any(), uploadHandwrittenPic);
 
 export default router;

@@ -4,6 +4,7 @@
     "description": "DocTalker Backend - TypeScript & Express",
     "main": "dist/index.js",
     "scripts": {
+        "test": "tsx --test tests/*.test.ts",
         "dev": "tsx watch src/index.ts",
         "build": "tsc",
         "start": "node dist/index.js",

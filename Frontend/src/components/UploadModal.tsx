@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { documentApi } from "../api/documentApi";
 import { useAuth } from "../context/AuthContext";
+import { useModal } from "../hooks/useModal";
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -53,6 +54,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const ocrInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const modalRef = useModal(isOpen, onClose, isLoading);
 
   if (!isOpen) return null;
 
@@ -76,6 +78,17 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const handleFileSelect = async (file: File) => {
+    if (isLoading || pendingIndex) return;
+    if (
+      file.size === 0 ||
+      file.size > 50 * 1024 * 1024 ||
+      !allowedFormats.includes(file.name.split(".").pop()?.toUpperCase() || "")
+    ) {
+      setErrorMsg(
+        `Choose a non-empty ${allowedFormats.join(", ")} file up to 50 MB.`,
+      );
+      return;
+    }
     setSelectedFile(file);
     setIsLoading(true);
     setErrorMsg(null);
@@ -112,6 +125,22 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const handleFolderSelect = async (files: File[]) => {
+    if (isLoading || pendingIndex) return;
+    if (
+      files.some(
+        (file) =>
+          !file.size ||
+          file.size > 50 * 1024 * 1024 ||
+          !allowedFormats.includes(
+            file.name.split(".").pop()?.toUpperCase() || "",
+          ),
+      )
+    ) {
+      setErrorMsg(
+        `Each file must be a non-empty ${allowedFormats.join(", ")} file up to 50 MB.`,
+      );
+      return;
+    }
     if (!files.length) return;
     if (files.length > 20) {
       setErrorMsg("A folder chat can contain up to 20 files at a time.");
@@ -161,6 +190,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const handleUrlExtract = async (type: "web" | "youtube") => {
+    if (isLoading || pendingIndex) return;
     if (!urlInput.trim()) {
       setErrorMsg("Please enter a valid URL.");
       return;
@@ -198,12 +228,27 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   const handleOcrUpload = async (file: File) => {
+    if (isLoading || pendingIndex) return;
+    if (
+      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+      !file.size ||
+      file.size > 50 * 1024 * 1024
+    ) {
+      setErrorMsg("Choose a PNG, JPEG, or WebP image up to 50 MB.");
+      return;
+    }
     setSelectedFile(file);
     setIsLoading(true);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
       const res = await documentApi.uploadHandwritten(file);
+      const chatId = res?.data?.chatId || res?.chatId;
+      if (!chatId)
+        throw new Error("The image upload finished without a chat ID.");
+      setPendingIndex({ chatId, response: res });
+      await documentApi.processDocument(chatId);
+      setPendingIndex(null);
       setSuccessMsg(
         "Handwritten document analyzed and converted successfully.",
       );
@@ -257,19 +302,24 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     },
     { id: "web" as const, label: "Web Scraper", icon: <Globe size={14} /> },
     { id: "youtube" as const, label: "YouTube", icon: <Video size={14} /> },
+    { id: "ocr" as const, label: "Image OCR", icon: <PenTool size={14} /> },
   ];
 
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-      onClick={onClose}
+      onClick={() => !isLoading && onClose()}
     >
       <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Add a source"
         className="w-full max-w-lg bg-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800 bg-slate-900/90">
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800 bg-surface-0/90">
           <div>
             <h3 className="text-sm sm:text-base font-bold text-white">
               Add Knowledge Source
@@ -279,6 +329,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             </p>
           </div>
           <button
+            aria-label="Close upload"
+            disabled={isLoading}
             onClick={onClose}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             id="btn-close-modal"
@@ -292,10 +344,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           {TABS.map((tab) => (
             <button
               key={tab.id}
+              disabled={isLoading || Boolean(pendingIndex)}
               onClick={() => handleTabChange(tab.id)}
               className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-semibold whitespace-nowrap border-b-2 transition-all ${
                 activeTab === tab.id
-                  ? "border-indigo-500 text-white"
+                  ? "border-brand-500 text-white"
                   : "border-transparent text-slate-400 hover:text-slate-200"
               }`}
             >
@@ -356,18 +409,18 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 onDragLeave={() => setIsDragging(false)}
                 className={`border-2 border-dashed rounded-xl p-6 sm:p-8 flex flex-col items-center justify-center cursor-pointer transition-all text-center group ${
                   isDragging
-                    ? "border-indigo-500 bg-indigo-500/5"
-                    : "border-slate-700 hover:border-indigo-500/60 bg-slate-950/30 hover:bg-slate-950/50"
+                    ? "border-brand-500 bg-brand-500/5"
+                    : "border-slate-700 hover:border-brand-500/60 bg-slate-950/30 hover:bg-slate-950/50"
                 }`}
               >
-                <div className="w-12 h-12 rounded-full bg-indigo-500/10 flex items-center justify-center mb-3 group-hover:bg-indigo-500/20 transition-colors">
+                <div className="w-12 h-12 rounded-full bg-brand-500/10 flex items-center justify-center mb-3 group-hover:bg-brand-500/20 transition-colors">
                   {isLoading ? (
                     <Loader2
                       size={24}
-                      className="text-indigo-400 animate-spin"
+                      className="text-brand-400 animate-spin"
                     />
                   ) : (
-                    <UploadCloud size={24} className="text-indigo-400" />
+                    <UploadCloud size={24} className="text-brand-400" />
                   )}
                 </div>
                 <div className="text-xs sm:text-sm font-semibold text-white mb-1">
@@ -392,7 +445,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
               {selectedFile && uploadProgress !== null && (
                 <div className="p-3 bg-slate-950/50 border border-slate-700 rounded-xl flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400">
+                  <div className="p-2 rounded-lg bg-brand-500/10 text-brand-400">
                     <FileText size={16} />
                   </div>
                   <div className="flex-1 min-w-0">
@@ -405,7 +458,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     </div>
                     <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-1.5">
                       <div
-                        className="bg-indigo-500 h-full transition-all duration-300"
+                        className="bg-brand-500 h-full transition-all duration-300"
                         style={{ width: `${uploadProgress}%` }}
                       />
                     </div>
@@ -429,7 +482,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   value={folderName}
                   onChange={(event) => setFolderName(event.target.value)}
                   maxLength={80}
-                  className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500"
+                  className="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-950/50 px-3 py-2 text-sm text-white outline-none focus:border-brand-500"
                   placeholder="Research project"
                 />
               </label>
@@ -451,15 +504,15 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 type="button"
                 onClick={() => !isLoading && folderInputRef.current?.click()}
                 disabled={isLoading}
-                className="w-full min-h-40 border-2 border-dashed border-slate-700 hover:border-indigo-500/60 rounded-xl p-6 flex flex-col items-center justify-center text-center disabled:opacity-60"
+                className="w-full min-h-40 border-2 border-dashed border-slate-700 hover:border-brand-500/60 rounded-xl p-6 flex flex-col items-center justify-center text-center disabled:opacity-60"
               >
                 {isLoading ? (
                   <Loader2
                     size={24}
-                    className="mb-3 animate-spin text-indigo-400"
+                    className="mb-3 animate-spin text-brand-400"
                   />
                 ) : (
-                  <UploadCloud size={24} className="mb-3 text-indigo-400" />
+                  <UploadCloud size={24} className="mb-3 text-brand-400" />
                 )}
                 <span className="text-sm font-semibold text-white">
                   {isLoading
@@ -487,7 +540,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   Webpage or Article URL
                 </label>
-                <div className="flex items-center gap-2 p-2.5 bg-slate-950/50 border border-slate-700 rounded-xl focus-within:border-indigo-500 transition-colors">
+                <div className="flex items-center gap-2 p-2.5 bg-slate-950/50 border border-slate-700 rounded-xl focus-within:border-brand-500 transition-colors">
                   <Globe size={16} className="text-slate-400 shrink-0" />
                   <input
                     type="url"
@@ -507,7 +560,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <button
                   onClick={() => handleUrlExtract("web")}
                   disabled={isLoading || !urlInput.trim()}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors shadow-sm"
                 >
                   {isLoading && <Loader2 size={14} className="animate-spin" />}
                   <span>Scrape & Ingest</span>
@@ -523,7 +576,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   YouTube Video Link
                 </label>
-                <div className="flex items-center gap-2 p-2.5 bg-slate-950/50 border border-slate-700 rounded-xl focus-within:border-indigo-500 transition-colors">
+                <div className="flex items-center gap-2 p-2.5 bg-slate-950/50 border border-slate-700 rounded-xl focus-within:border-brand-500 transition-colors">
                   <Video size={16} className="text-rose-400 shrink-0" />
                   <input
                     type="url"
@@ -543,7 +596,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 <button
                   onClick={() => handleUrlExtract("youtube")}
                   disabled={isLoading || !urlInput.trim()}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors shadow-sm"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors shadow-sm"
                 >
                   {isLoading && <Loader2 size={14} className="animate-spin" />}
                   <span>Extract Transcript</span>

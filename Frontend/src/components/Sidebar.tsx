@@ -59,8 +59,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
 
   const handleLogout = async () => {
-    await logout();
-    navigate("/login");
+    try {
+      await logout();
+    } finally {
+      navigate("/login");
+    }
   };
 
   const filteredChats = chats.filter((c) =>
@@ -70,7 +73,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Real quota from user object
   const usedQueries = user?.queryRequest ?? 0;
   const totalQueries = user?.queryMax ?? 50;
-  const quotaPct = Math.round((usedQueries / totalQueries) * 100);
+  const quotaPct =
+    totalQueries > 0 ? Math.round((usedQueries / totalQueries) * 100) : 0;
 
   const content = (
     <aside className="flex flex-col h-full select-none w-64 bg-base border-r border-white/[0.08]">
@@ -91,7 +95,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {onCloseMobile && (
-          <button onClick={onCloseMobile} className="toolbar-btn lg:hidden">
+          <button
+            aria-label="Close navigation"
+            onClick={onCloseMobile}
+            className="toolbar-btn lg:hidden"
+          >
             <X size={16} />
           </button>
         )}
@@ -130,6 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-1/60 border border-white/[0.08] text-xs">
           <Search size={13} className="text-slate-400 shrink-0" />
           <input
+            aria-label="Search conversations"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search conversations…"
@@ -227,7 +236,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="flex items-center justify-center gap-1.5 w-full py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:text-white bg-surface-2/60 hover:bg-surface-2 transition"
           >
             <Zap size={11} className="text-amber-400" />
-            <span>Upgrade to Pro</span>
+            <span>View plans</span>
           </button>
         </div>
 

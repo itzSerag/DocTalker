@@ -11,10 +11,13 @@ export const feedbackController = catchAsync(async (req: Request, res: Response,
 
     const { chatId, messageId, feedbackMessage } = req.body;
 
-    if (!chatId || !messageId || !feedbackMessage) {
+    if (!chatId || !messageId || typeof feedbackMessage !== 'string' || !feedbackMessage.trim()) {
         return next(new AppError('Please provide chatId, messageId, and feedbackMessage', 400));
     }
 
+    if (!req.user.chats.some((id) => id.toString() === String(chatId))) {
+        return next(new AppError('Chat not found or access denied', 404));
+    }
     const chat = await Chat.findById(chatId);
     if (!chat) {
         return next(new AppError('Chat not found', 404));

@@ -1,3 +1,4 @@
+import { Types } from 'mongoose';
 import { Request, Response, NextFunction } from 'express';
 import { getCompletion, getStream } from '../utils/getCompletion';
 import { getEmbeddings } from '../services/embeddings';
@@ -16,7 +17,7 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
         return next(new AppError('User not authenticated', 401));
     }
 
-    if (!query || !chatId) {
+    if (typeof query !== 'string' || !query.trim() || query.length > 10000 || typeof chatId !== 'string' || !chatId) {
         return next(new AppError('Both "query" and "chatId" are required', 400));
     }
 
@@ -35,11 +36,9 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
         return next(new AppError('Associated document not found', 404));
     }
 
-    // Record user query in chat
-    chat.messages.push({ role: 'user', content: query, model: modelType } as any);
-    await chat.save();
-
     // Compute similarity
+    if (!document.isProcessed)
+        return next(new AppError('This source needs indexing before you can chat. Retry processing this source.', 409));
     const queryEmbeddings = (await getEmbeddings(query)) as number[];
 
     const similarityResults: {
@@ -62,25 +61,41 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
     // Sort descending
     similarityResults.sort((a, b) => b.similarity - a.similarity);
 
+    const assistantId = new Types.ObjectId();
+
     // If no chunks or similarity is too low
     if (similarityResults.length === 0 || similarityResults[0].similarity < 0.3) {
         const fallbackResponse =
             'Sorry, I could not find relevant information in the uploaded document. Please ask another question or verify the document was processed.';
 
-        chat.messages.push({
-            role: 'assistant',
-            content: fallbackResponse,
-            model: modelType,
-        } as any);
-        await chat.save();
+        await Chat.updateOne(
+            { _id: chat._id },
+            {
+                $push: {
+                    messages: {
+                        $each: [
+                            { role: 'user', content: query, model: modelType },
+                            {
+                                _id: assistantId,
+                                role: 'assistant',
+                                content: fallbackResponse,
+                                model: modelType,
+                                citations: [],
+                            },
+                        ],
+                    },
+                },
+            }
+        );
 
         await User.findByIdAndUpdate(currUser._id, { $inc: { queryRequest: 1 } });
 
-        const lastMsg = chat.messages[chat.messages.length - 1];
         return res.status(200).json({
+            status: 'success',
+            data: { response: fallbackResponse, citations: [], model: modelType },
             response: fallbackResponse,
             topChunks: [],
-            messageId: lastMsg ? lastMsg._id : null,
+            messageId: assistantId,
         });
     }
 
@@ -116,23 +131,36 @@ Question: ${query}`;
     }
 
     // Save assistant response to chat
-    chat.messages.push({
-        role: 'assistant',
-        content: responseText,
-        model: modelType,
-    } as any);
-    await chat.save();
+    if (!responseText.trim()) throw new AppError('The model returned an empty response. Please try again.', 502);
+    await Chat.updateOne(
+        { _id: chat._id },
+        {
+            $push: {
+                messages: {
+                    $each: [
+                        { role: 'user', content: query, model: modelType },
+                        {
+                            _id: assistantId,
+                            role: 'assistant',
+                            content: responseText,
+                            model: modelType,
+                            citations: topSimilarityChunks,
+                        },
+                    ],
+                },
+            },
+        }
+    );
 
     // Increment query counter
     await User.findByIdAndUpdate(currUser._id, { $inc: { queryRequest: 1 } });
 
-    const lastMessage = chat.messages[chat.messages.length - 1];
-
     return res.status(200).json({
         status: 'success',
+        data: { response: responseText, citations: topSimilarityChunks, model: modelType },
         response: responseText,
         topChunks: topSimilarityChunks,
-        messageId: lastMessage ? lastMessage._id : null,
+        messageId: assistantId,
     });
 });
 
@@ -143,7 +171,7 @@ export const streamHandler = catchAsync(async (req: Request, res: Response, next
     if (!currUser) {
         return next(new AppError('User not authenticated', 401));
     }
-    if (!query || !chatId) {
+    if (typeof query !== 'string' || !query.trim() || query.length > 10000 || typeof chatId !== 'string' || !chatId) {
         return next(new AppError('Both "query" and "chatId" are required', 400));
     }
     if (modelType !== 'openai' && modelType !== 'gemini-text') {
@@ -159,9 +187,8 @@ export const streamHandler = catchAsync(async (req: Request, res: Response, next
         return next(new AppError('Associated document not found', 404));
     }
 
-    chat.messages.push({ role: 'user', content: query, model: modelType } as any);
-    await chat.save();
-
+    if (!document.isProcessed)
+        return next(new AppError('This source needs indexing before you can chat. Retry processing this source.', 409));
     const queryEmbeddings = (await getEmbeddings(query)) as number[];
     const similarityResults = [];
     for (const file of document.Files) {
@@ -179,53 +206,93 @@ export const streamHandler = catchAsync(async (req: Request, res: Response, next
         fileName: result.chunk.fileName,
     }));
 
-    // Setup headers for SSE (Vercel compatible)
-    res.writeHead(200, {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-    });
+    try {
+        // Setup headers for SSE (Vercel compatible)
+        res.writeHead(200, {
+            'Content-Type': 'text/event-stream',
+            'Cache-Control': 'no-cache, no-transform',
+            Connection: 'keep-alive',
+        });
 
-    // Send the citations metadata first as a JSON event
-    res.write(`event: metadata\ndata: ${JSON.stringify({ topChunks: topSimilarityChunks })}\n\n`);
+        // Send the citations metadata first as a JSON event
+        res.write(
+            `event: metadata\ndata: ${JSON.stringify({ topChunks: similarityResults[0]?.similarity >= 0.3 ? topSimilarityChunks : [] })}\n\n`
+        );
 
-    if (similarityResults.length === 0 || similarityResults[0].similarity < 0.3) {
-        const fallbackResponse = 'Sorry, I could not find relevant information in the uploaded document.';
-        res.write(`data: ${JSON.stringify({ chunk: fallbackResponse })}\n\n`);
-        chat.messages.push({ role: 'assistant', content: fallbackResponse, model: modelType } as any);
-        await chat.save();
+        if (similarityResults.length === 0 || similarityResults[0].similarity < 0.3) {
+            const fallbackResponse = 'Sorry, I could not find relevant information in the uploaded document.';
+            res.write(`data: ${JSON.stringify({ chunk: fallbackResponse })}\n\n`);
+            await Chat.updateOne(
+                { _id: chat._id },
+                {
+                    $push: {
+                        messages: {
+                            $each: [
+                                { role: 'user', content: query, model: modelType },
+                                { role: 'assistant', content: fallbackResponse, model: modelType, citations: [] },
+                            ],
+                        },
+                    },
+                }
+            );
+            await User.findByIdAndUpdate(currUser._id, { $inc: { queryRequest: 1 } });
+            res.write(`event: end\ndata: [DONE]\n\n`);
+            return res.end();
+        }
+
+        const contextText = topSimilarityChunks.map((c) => c.rawText).join('\n---\n');
+        const systemPrompt = `You are DocTalker Bot that answers questions based ONLY on the provided context. If the answer cannot be found in the context, politely state that you cannot find it in the document.\n\nContext:\n${contextText}\n\nQuestion: ${query}`;
+
+        let stream;
+        if (modelType === 'openai') {
+            const chatHistory = chat.messages.slice(-5).map((m) => ({ role: m.role, content: m.content }));
+            chatHistory.push({ role: 'user', content: systemPrompt } as any);
+            stream = await getStream(chatHistory, 'openai');
+        } else {
+            stream = await getStream(systemPrompt, 'gemini-text');
+        }
+
+        let fullResponse = '';
+        for await (const chunk of stream) {
+            const chunkText = modelType === 'openai' ? chunk.choices[0]?.delta?.content || '' : chunk.text();
+            if (chunkText) {
+                fullResponse += chunkText;
+                res.write(`data: ${JSON.stringify({ chunk: chunkText })}\n\n`);
+            }
+        }
+
+        if (!fullResponse.trim()) throw new Error('Empty model response');
+        await Chat.updateOne(
+            { _id: chat._id },
+            {
+                $push: {
+                    messages: {
+                        $each: [
+                            { role: 'user', content: query, model: modelType },
+                            {
+                                role: 'assistant',
+                                content: fullResponse,
+                                model: modelType,
+                                citations: topSimilarityChunks,
+                            },
+                        ],
+                    },
+                },
+            }
+        );
         await User.findByIdAndUpdate(currUser._id, { $inc: { queryRequest: 1 } });
+
         res.write(`event: end\ndata: [DONE]\n\n`);
-        return res.end();
-    }
-
-    const contextText = topSimilarityChunks.map((c) => c.rawText).join('\n---\n');
-    const systemPrompt = `You are DocTalker Bot that answers questions based ONLY on the provided context. If the answer cannot be found in the context, politely state that you cannot find it in the document.\n\nContext:\n${contextText}\n\nQuestion: ${query}`;
-
-    let stream;
-    if (modelType === 'openai') {
-        const chatHistory = chat.messages.slice(-5).map((m) => ({ role: m.role, content: m.content }));
-        chatHistory.push({ role: 'user', content: systemPrompt } as any);
-        stream = await getStream(chatHistory, 'openai');
-    } else {
-        stream = await getStream(systemPrompt, 'gemini-text');
-    }
-
-    let fullResponse = '';
-    for await (const chunk of stream) {
-        const chunkText = modelType === 'openai' ? chunk.choices[0]?.delta?.content || '' : chunk.text();
-        if (chunkText) {
-            fullResponse += chunkText;
-            res.write(`data: ${JSON.stringify({ chunk: chunkText })}\n\n`);
+        res.end();
+    } catch (error) {
+        if (!res.headersSent) return next(error);
+        if (!res.destroyed) {
+            res.write(
+                `event: error\ndata: ${JSON.stringify({ message: 'The response could not be generated. Please try again.' })}\n\n`
+            );
+            res.end();
         }
     }
-
-    chat.messages.push({ role: 'assistant', content: fullResponse, model: modelType } as any);
-    await chat.save();
-    await User.findByIdAndUpdate(currUser._id, { $inc: { queryRequest: 1 } });
-
-    res.write(`event: end\ndata: [DONE]\n\n`);
-    res.end();
 });
 
 export default { handler, streamHandler };
