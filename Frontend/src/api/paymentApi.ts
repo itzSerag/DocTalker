@@ -7,6 +7,12 @@ export interface CheckoutResponse {
 }
 
 export const paymentApi = {
+  availability: async () => {
+    const res = await apiClient.get<{ available: boolean }>(
+      "/payment/availability",
+    );
+    return res.data.available;
+  },
   createCheckoutSession: async (
     packageName: "Gold" | "Premium",
   ): Promise<CheckoutResponse> => {

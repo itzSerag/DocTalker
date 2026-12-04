@@ -5,48 +5,55 @@ import Payment from '../models/Payment';
 import User from '../models/User';
 import AppError from '../utils/appError';
 import catchAsync from '../utils/catchAsync';
+import { paymentsConfigured, paymentsUnavailable, stripeRequest } from '../config/payments';
 
 const getStripe = (): Stripe => {
-    const secretKey = process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder';
+    if (!paymentsConfigured()) throw paymentsUnavailable();
+    const secretKey = process.env.STRIPE_SECRET_KEY!.trim();
     return new Stripe(secretKey);
 };
 
 export const createCheckoutSession = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
-    const stripe = getStripe();
     const currUser = req.user;
-    const name = req.productName || req.body?.name || 'Subscription';
-    const price = req.price || req.body?.price || 29;
 
     if (!currUser) {
         return next(new AppError('User not authenticated', 401));
     }
+    const stripe = getStripe();
+    const name = req.productName;
+    const price = req.price;
+    if (!name || typeof price !== 'number' || price <= 0) {
+        return next(new AppError('Please choose an available plan.', 400));
+    }
 
     const baseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
 
-    const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
-        client_reference_id: currUser._id.toString(),
-        line_items: [
-            {
-                price_data: {
-                    currency: 'usd',
-                    product_data: {
-                        name: `${name} Subscription`,
+    const session = await stripeRequest(() =>
+        stripe.checkout.sessions.create({
+            payment_method_types: ['card'],
+            client_reference_id: currUser._id.toString(),
+            line_items: [
+                {
+                    price_data: {
+                        currency: 'usd',
+                        product_data: {
+                            name: `${name} Subscription`,
+                        },
+                        unit_amount: Math.round(price * 100),
                     },
-                    unit_amount: Math.round(price * 100),
+                    quantity: 1,
                 },
-                quantity: 1,
+            ],
+            customer_email: currUser.email,
+            metadata: {
+                subscription_name: name,
+                userId: currUser._id.toString(),
             },
-        ],
-        customer_email: currUser.email,
-        metadata: {
-            subscription_name: name,
-            userId: currUser._id.toString(),
-        },
-        mode: 'payment',
-        success_url: `${baseUrl}/api/payment/success?id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${baseUrl}/api/payment/cancel?id={CHECKOUT_SESSION_ID}`,
-    });
+            mode: 'payment',
+            success_url: `${baseUrl}/api/payment/success?id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${baseUrl}/api/payment/cancel?id={CHECKOUT_SESSION_ID}`,
+        })
+    );
 
     const payment = new Payment({
         user: currUser._id,
@@ -72,7 +79,7 @@ export const paymentSuccess = catchAsync(async (req: Request, res: Response, nex
         return next(new AppError('Payment session ID is required', 400));
     }
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await stripeRequest(() => stripe.checkout.sessions.retrieve(sessionId));
 
     const payment = await Payment.findOne({ session_id: sessionId });
     if (!payment) {

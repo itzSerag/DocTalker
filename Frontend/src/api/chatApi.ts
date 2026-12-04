@@ -1,5 +1,6 @@
 import type { ModelType } from "./models";
 import apiClient from "./client";
+import { responseError } from "./requestError";
 
 export interface CitationItem {
   rawText?: string;
@@ -17,6 +18,7 @@ export interface ChatMessage {
   model?: string;
   citations?: CitationItem[];
   createdAt?: string;
+  error?: boolean;
 }
 
 export interface ChatThread {
@@ -135,10 +137,7 @@ export const chatApi = {
     });
 
     if (!response.ok) {
-      const errorBody = await response.json().catch(() => null);
-      throw new Error(
-        errorBody?.message || `Request failed (${response.status}).`,
-      );
+      throw await responseError(response);
     }
 
     return response;

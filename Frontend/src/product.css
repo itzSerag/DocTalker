@@ -1815,6 +1815,22 @@ select {
   color: #849874;
   margin-top: 20px;
 }
+
+.checkout-notice {
+  padding: 14px 18px;
+  margin-bottom: 22px;
+  border: 1px solid #a8b99133;
+  border-radius: 7px;
+  color: #bcc9b0;
+  background: #9ab57b0a;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.marketing-page .checkout-notice {
+  color: #627153;
+  border-color: #d7dfcd;
+  background: #eef3e7;
+}
 .plans-note + .plans-note {
   margin-top: 5px;
 }

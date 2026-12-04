@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction, ErrorRequestHandler } from 'express';
 import AppError from '../utils/appError';
 import logger from '../utils/logger';
+import { paymentsUnavailable } from '../config/payments';
 
 const handleCastErrorDB = (err: any): AppError => {
     return new AppError(`Invalid ${err.path}: ${err.value}.`, 400);
@@ -49,9 +50,10 @@ export const globalErrorHandler: ErrorRequestHandler = (
             400
         );
     }
+    if (typeof err.type === 'string' && err.type.startsWith('Stripe')) error = paymentsUnavailable();
 
     // Clean logging: Only dump stack trace for genuine 500 server bugs, NOT normal 4xx user errors
-    if (error.statusCode >= 500 && !err.isOperational) {
+    if (error.statusCode >= 500 && !error.isOperational) {
         logger.error(
             {
                 err,
@@ -72,14 +74,21 @@ export const globalErrorHandler: ErrorRequestHandler = (
         );
     }
 
+    if (error.retryAfterSeconds) res.setHeader('Retry-After', String(error.retryAfterSeconds));
     res.status(error.statusCode).json({
         status: error.status,
         statusCode: error.statusCode,
+        ...(typeof error.code === 'string' && (error.code.startsWith('AI_') || error.code === 'PAYMENTS_UNAVAILABLE')
+            ? { code: error.code }
+            : {}),
+        ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
         message:
             error.statusCode >= 500 && !error.isOperational && process.env.NODE_ENV === 'production'
                 ? 'Something went wrong. Please try again later.'
                 : error.message,
-        ...(process.env.NODE_ENV === 'development' && error.statusCode >= 500 ? { stack: err.stack, error: err } : {}),
+        ...(process.env.NODE_ENV === 'development' && error.statusCode >= 500 && !error.isOperational
+            ? { stack: err.stack }
+            : {}),
     });
 };
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, Loader2, ArrowRight } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -48,8 +48,25 @@ export function PricingCards() {
   const navigate = useNavigate();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [checkout, setCheckout] = useState<
+    "checking" | "available" | "unavailable"
+  >("checking");
+  useEffect(() => {
+    let current = true;
+    paymentApi
+      .availability()
+      .then((available) => {
+        if (current) setCheckout(available ? "available" : "unavailable");
+      })
+      .catch(() => {
+        if (current) setCheckout("unavailable");
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
   const subscribe = async (id: "Gold" | "Premium") => {
-    if (pending) return;
+    if (pending || checkout !== "available") return;
     if (!isAuthenticated) {
       navigate("/login", {
         state: { from: "/pricing", message: "Sign in to choose a plan." },
@@ -65,13 +82,16 @@ export function PricingCards() {
       window.location.assign(response.url);
     } catch (err) {
       const details = err as {
-        response?: { data?: { message?: string } };
-        message?: string;
+        response?: { status?: number; data?: { code?: string } };
       };
+      if (
+        details.response?.status === 503 ||
+        details.response?.data?.code === "PAYMENTS_UNAVAILABLE"
+      )
+        setCheckout("unavailable");
+      // Never show a payment provider's raw error, including from an older deployment.
       setError(
-        details.response?.data?.message ||
-          details.message ||
-          "Could not open checkout.",
+        "We couldn’t open checkout. Please try again later. You can keep using the free plan.",
       );
     } finally {
       setPending(null);
@@ -79,6 +99,12 @@ export function PricingCards() {
   };
   return (
     <>
+      {checkout === "unavailable" && (
+        <p role="status" className="checkout-notice">
+          Paid plans aren’t available right now. You can continue using the free
+          plan.
+        </p>
+      )}
       {error && (
         <p role="alert" className="form-alert">
           {error}
@@ -115,7 +141,11 @@ export function PricingCards() {
                 ))}
               </ul>
               <button
-                disabled={!!pending || unavailable}
+                disabled={
+                  !!pending ||
+                  unavailable ||
+                  (plan.id !== "free" && checkout !== "available")
+                }
                 onClick={() =>
                   plan.id === "free"
                     ? navigate(isAuthenticated ? "/app" : "/signup")
@@ -134,7 +164,11 @@ export function PricingCards() {
                     ? "Included in your plan"
                     : plan.id === "free"
                       ? "Start free"
-                      : `Choose ${plan.name}`}
+                      : checkout === "checking"
+                        ? "Checking availability…"
+                        : checkout === "unavailable"
+                          ? "Not available yet"
+                          : `Choose ${plan.name}`}
                 {!unavailable && !pending && <ArrowRight size={15} />}
               </button>
             </article>

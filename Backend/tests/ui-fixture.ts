@@ -42,6 +42,7 @@ const source = (index: number) => ({
     ],
 });
 app.get('/api/user/auth/providers', (_req, res) => res.json({ google: true }));
+app.get('/api/payment/availability', (_req, res) => res.json({ available: false }));
 app.get('/api/user/me', (_req, res) =>
     signedIn ? res.json({ status: 'success', user }) : res.status(401).json({ message: 'Please sign in.' })
 );

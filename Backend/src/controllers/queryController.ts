@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import type { Request, Response, NextFunction } from 'express';
 import { getCompletion, getStream } from '../utils/getCompletion';
-import { resolveModel, providerError } from '../config/ai';
+import { resolveModel } from '../config/ai';
 import { retrieveSources } from '../services/retrieval';
 import DocumentModel from '../models/Document';
 import Chat from '../models/Chat';
@@ -95,9 +95,18 @@ export const streamHandler = catchAsync(async (req: Request, res: Response, next
         await saveAnswer(data, answer, res);
         res.end('event: end\ndata: [DONE]\n\n');
     } catch (error) {
-        const failure = providerError(error);
-        if (!res.headersSent) return next(failure);
-        if (!res.destroyed) res.end(`event: error\ndata: ${JSON.stringify({ message: failure.message })}\n\n`);
+        // Provider calls classify their own failures. Keep DB/indexing errors intact.
+        if (!res.headersSent) return next(error);
+        if (!res.destroyed) {
+            const failure =
+                error instanceof AppError
+                    ? error
+                    : new AppError('The response could not be saved. Please try again.', 500);
+            const code = (failure as AppError & { code?: string }).code;
+            res.end(
+                `event: error\ndata: ${JSON.stringify({ message: failure.message, statusCode: failure.statusCode, code })}\n\n`
+            );
+        }
     }
 });
 export default { handler, streamHandler };

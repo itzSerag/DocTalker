@@ -53,10 +53,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const isUser = msg.role === "user";
-  const isError =
-    !isUser &&
-    (msg.content.toLowerCase().includes("fetch failed") ||
-      msg.content.toLowerCase().includes("could not be generated"));
+  const isError = !isUser && Boolean(msg.error);
 
   const handleCopy = async () => {
     try {
@@ -340,7 +337,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         ...prev.filter((msg) => msg._id !== botMessageId || msg.content),
         {
           role: "assistant",
-          content: `The response could not be generated: ${message}`,
+          content: message,
+          error: true,
           model: selectedModel,
         },
       ]);
