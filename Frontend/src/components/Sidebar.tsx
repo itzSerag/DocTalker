@@ -1,3 +1,4 @@
+import { Brand } from "./Brand";
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -6,10 +7,8 @@ import {
   LogOut,
   X,
   Search,
-  Crown,
   Zap,
   Loader2,
-  UploadCloud,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -30,19 +29,6 @@ interface SidebarProps {
   onOpenUpload?: () => void;
 }
 
-function formatChatName(rawName: string): string {
-  if (!rawName) return "Untitled Chat";
-  let name = rawName.trim();
-  // If it's a file name with extension joined like filenamepdf -> filename.pdf
-  if (/pdf$/i.test(name) && !/\.pdf$/i.test(name)) {
-    name = name.slice(0, -3) + ".pdf";
-  }
-  // If it has underscores or hyphens, replace with space
-  name = name.replace(/[_-]+/g, " ");
-  // Capitalize first letter of words
-  return name.replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   chats,
   chatsLoading = false,
@@ -52,7 +38,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectChat,
   onNewChat,
   onOpenPricing,
-  onOpenUpload,
 }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -72,27 +57,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Real quota from user object
   const usedQueries = user?.queryRequest ?? 0;
-  const totalQueries = user?.queryMax ?? 50;
+  const totalQueries = user?.queryMax ?? 10;
   const quotaPct =
     totalQueries > 0 ? Math.round((usedQueries / totalQueries) * 100) : 0;
 
   const content = (
-    <aside className="flex flex-col h-full select-none w-64 bg-base border-r border-white/[0.08]">
+    <aside className="flex flex-col h-full select-none w-60 bg-base border-r border-white/[0.08]">
       {/* ── Brand Header ── */}
       <div className="flex items-center justify-between px-4 h-14 shrink-0 border-b border-white/[0.08]">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs text-white bg-brand-600 shadow-sm shadow-brand-500/20">
-            DT
-          </div>
-          <div>
-            <span className="font-bold text-sm tracking-tight text-slate-100 block leading-tight">
-              DocTalker
-            </span>
-            <span className="text-[10px] text-slate-400 font-medium">
-              Document Workspace
-            </span>
-          </div>
-        </div>
+        <Brand light />
 
         {onCloseMobile && (
           <button
@@ -116,21 +89,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id="btn-new-chat"
         >
           <Plus size={14} strokeWidth={2.5} />
-          <span>New Chat</span>
+          <span>New source</span>
         </button>
-
-        {onOpenUpload && (
-          <button
-            onClick={() => {
-              onOpenUpload();
-              onCloseMobile?.();
-            }}
-            className="flex items-center justify-center p-2 rounded-xl bg-surface-1 hover:bg-surface-2 border border-white/10 text-slate-300 hover:text-white transition"
-            title="Upload Document"
-          >
-            <UploadCloud size={15} />
-          </button>
-        )}
       </div>
 
       {/* ── Search ── */}
@@ -141,14 +101,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             aria-label="Search conversations"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search conversations…"
+            placeholder="Search sources…"
             className="w-full bg-transparent border-none outline-none text-xs text-slate-200 placeholder:text-slate-500"
           />
         </div>
       </div>
 
       <div className="px-4 pt-2 pb-1.5 shrink-0 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-        <span>Recent Chats</span>
+        <span>Your sources</span>
         <span className="text-slate-600">{filteredChats.length}</span>
       </div>
 
@@ -162,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="px-3 py-8 text-center">
             <MessageSquare size={22} className="mx-auto mb-2 text-slate-600" />
             <p className="text-xs text-slate-400">
-              {searchQuery ? "No matching chats" : "No conversations yet"}
+              {searchQuery ? "No matching chats" : "No sources yet"}
             </p>
             {!searchQuery && (
               <p className="text-[11px] mt-1 text-slate-500">
@@ -196,7 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <MessageSquare size={12} />
                 </div>
                 <span className="flex-1 truncate">
-                  {formatChatName(chat.chatName)}
+                  {chat.chatName || "Untitled source"}
                 </span>
                 {isActive && (
                   <div className="w-1.5 h-1.5 rounded-full bg-brand-400 shrink-0" />
@@ -212,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Quota Card */}
         <div className="rounded-xl p-3 space-y-2 bg-surface-1/60 border border-white/[0.08]">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400 font-medium">Daily Queries</span>
+            <span className="text-slate-400 font-medium">Questions today</span>
             <span className="font-semibold text-brand-300">
               {usedQueries} / {totalQueries}
             </span>
@@ -253,7 +213,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 : "DocTalker User"}
             </div>
             <div className="flex items-center gap-1">
-              <Crown size={10} className="text-amber-400" />
               <span className="text-[10px] font-semibold text-amber-400 uppercase tracking-wider">
                 {user?.subscription === "free"
                   ? "Free Tier"

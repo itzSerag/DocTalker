@@ -1,39 +1,41 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { Brand } from "../components/Brand";
 import { PricingCards } from "../components/PricingCards";
 
 export default function PricingPage() {
   const [params] = useSearchParams();
   return (
-    <main className="min-h-dvh bg-canvas px-5 py-8 sm:py-14">
-      <div className="mx-auto max-w-5xl">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"
-        >
-          <ArrowLeft size={16} /> Back to home
+    <div className="marketing-page pricing-page">
+      <header className="site-header">
+        <Brand />
+        <Link className="inline-link" to="/">
+          <ArrowLeft size={15} /> Back to home
         </Link>
-        <header className="mx-auto mb-12 mt-12 max-w-xl text-center">
-          <p className="text-xs uppercase tracking-widest text-brand-300">
-            Simple plans. More understanding.
-          </p>
-          <h1 className="mt-4 text-3xl sm:text-5xl">
-            Make room for your next idea.
+      </header>
+      <main className="pricing-main">
+        <header>
+          <span className="eyebrow">Start small. Read a little further.</span>
+          <h1>
+            A plan for your
+            <br />
+            <em>next good question.</em>
           </h1>
-          <p className="mt-4 text-base text-slate-400">
-            Start free. Choose more questions and uploads when you need them.
+          <p>
+            Try 10 questions a day for free. Make more room when your reading
+            grows.
           </p>
         </header>
         {params.get("payment") === "cancelled" && (
-          <p
-            role="status"
-            className="mb-6 rounded-xl border border-white/10 p-4 text-sm"
-          >
+          <p role="status" className="form-notice">
             Checkout was cancelled. You can choose a plan whenever you’re ready.
           </p>
         )}
         <PricingCards />
-      </div>
-    </main>
+        <Link className="inline-link" to="/app">
+          Back to your workspace <ArrowLeft size={14} />
+        </Link>
+      </main>
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import slugify from 'slugify';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { getGeminiModel } from '../services/gemini';
+import { providerError } from '../config/ai';
 import { uploadFile } from '../services/aws';
 import { generateImagesFromPdfBuffer } from '../utils/pdfToImages';
 import DocumentModel from '../models/Document';
@@ -8,13 +9,6 @@ import Chat from '../models/Chat';
 import AppError from '../utils/appError';
 import catchAsync from '../utils/catchAsync';
 import logger from '../utils/logger';
-
-const getGeminiModel = () => {
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const modelName = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-    return genAI.getGenerativeModel({ model: modelName });
-};
 
 export const uploadHandwrittenPDF = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     const file = req.file || (Array.isArray(req.files) ? req.files[0] : undefined);
@@ -168,7 +162,7 @@ export const uploadHandwrittenPic = catchAsync(async (req: Request, res: Respons
         ocrText = result.response.text();
     } catch (ocrErr: any) {
         logger.error(`OCR processing failed for ${file.originalname}: ${ocrErr.message}`);
-        return next(new AppError(`Handwritten OCR failed: ${ocrErr.message}`, 500));
+        return next(providerError(ocrErr));
     }
 
     // 3. Create Document and Chat in database

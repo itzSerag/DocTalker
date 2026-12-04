@@ -37,7 +37,8 @@ const userSchema = new Schema<IUserDocument>(
         firstName: {
             type: String,
             required: [true, 'First name is required'],
-            minlength: [3, 'Minimum name length is 3 characters'],
+            minlength: [1, 'First name is required'],
+            maxlength: [60, 'First name must be 60 characters or fewer'],
             trim: true,
         },
         lastName: {
@@ -104,7 +105,7 @@ const userSchema = new Schema<IUserDocument>(
         },
         queryMax: {
             type: Number,
-            default: 50,
+            default: 10,
         },
         lastResetDate: {
             type: Date,

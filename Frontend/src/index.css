@@ -5,6 +5,8 @@
 /* Google Fonts */
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap");
 
+@import "./product.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -12,25 +14,25 @@
 /* ─── Design Tokens ──────────────────────────────────────── */
 :root {
   /* Backgrounds: Obsidian & Slate Layers */
-  --color-canvas: #0c1416;
-  --color-base: #101c1f;
-  --color-surface-0: #152326;
-  --color-surface-1: #1b2d31;
-  --color-surface-2: #253a3f;
-  --color-surface-3: #334d53;
-  --color-input: #0d191c;
+  --color-canvas: #161b18;
+  --color-base: #1b211c;
+  --color-surface-0: #222a23;
+  --color-surface-1: #29332a;
+  --color-surface-2: #344035;
+  --color-surface-3: #465449;
+  --color-input: #141c14;
 
   /* Brand — Royal Cobalt / Electric Sapphire */
   --color-brand-50: #f0fdfa;
   --color-brand-100: #ccfbf1;
-  --color-brand-300: #99f6e4;
-  --color-brand-400: #5eead4;
-  --color-brand-500: #14b8a6;
-  --color-brand-600: #0f766e;
-  --color-brand-700: #115e59;
-  --color-brand-800: #134e4a;
-  --color-brand-900: #134e4a;
-  --color-brand-950: #102d2c;
+  --color-brand-300: #c3d2ad;
+  --color-brand-400: #a6bb8e;
+  --color-brand-500: #839c69;
+  --color-brand-600: #60784a;
+  --color-brand-700: #4d633b;
+  --color-brand-800: #3a4e2d;
+  --color-brand-900: #3a4e2d;
+  --color-brand-950: #25341c;
 
   /* Editorial Accents */
   --color-amber-400: #fbbf24;

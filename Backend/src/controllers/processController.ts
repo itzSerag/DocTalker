@@ -6,6 +6,7 @@ import { getEmbeddings } from '../services/embeddings';
 import catchAsync from '../utils/catchAsync';
 import AppError from '../utils/appError';
 import logger from '../utils/logger';
+import { EMBEDDING_MODEL, providerError } from '../config/ai';
 
 export const handler = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
     const { chatId } = req.body;
@@ -67,7 +68,7 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
             const vectors: any[] = [];
             for (let index = 0; index < readableChunks.length; index += 8) {
                 const batch = readableChunks.slice(index, index + 8);
-                const embeddings = await Promise.all(batch.map((item) => getEmbeddings(item.chunk)));
+                const embeddings = (await getEmbeddings(batch.map((item) => item.chunk))) as number[][];
                 batch.forEach((item, batchIndex) => {
                     const embedding = embeddings[batchIndex];
                     if (!Array.isArray(embedding) || embedding.length === 0 || Array.isArray(embedding[0])) {
@@ -86,7 +87,7 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
             file.isProcessed = true;
         } catch (error: any) {
             logger.error(`Error processing file ${file.FileName}: ${error.message}`);
-            return next(new AppError(`Error processing file ${file.FileName}: ${error.message}`, 500));
+            return next(providerError(error));
         }
     }
 
@@ -96,6 +97,7 @@ export const handler = catchAsync(async (req: Request, res: Response, next: Next
     }
 
     document.isProcessed = true;
+    document.embeddingModel = EMBEDDING_MODEL;
     await document.save();
 
     chat.isProcessed = true;

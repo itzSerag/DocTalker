@@ -20,6 +20,7 @@ export interface IDocumentRecord {
     Files: IFileItem[];
     isProcessed: boolean;
     createdAt?: Date;
+    embeddingModel?: string;
     updatedAt?: Date;
 }
 
@@ -51,6 +52,7 @@ const documentSchema = new Schema<IDocumentDoc>(
             trim: true,
         },
         Files: [fileItemSchema],
+        embeddingModel: String,
         isProcessed: {
             type: Boolean,
             default: false,

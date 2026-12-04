@@ -1,3 +1,5 @@
+import User from '../models/User';
+import catchAsync from '../utils/catchAsync';
 import { Request, Response, NextFunction } from 'express';
 import AppError from '../utils/appError';
 import { SubscriptionType } from '../models/User';
@@ -11,7 +13,7 @@ interface SubscriptionPlan {
 export const SUBSCRIPTIONS: Record<SubscriptionType, SubscriptionPlan> = {
     free: {
         supportedFiles: ['pdf'],
-        queryMax: 50,
+        queryMax: 10,
         maxUploadRequest: 5,
     },
     Gold: {
@@ -79,25 +81,36 @@ export const checkUploadRequest = (req: Request, _res: Response, next: NextFunct
     );
 };
 
-export const checkQueryRequest = (req: Request, _res: Response, next: NextFunction): void => {
-    if (!req.user) {
-        return next(new AppError('User not authenticated', 401));
-    }
-
-    const subscription = req.user.subscription || 'free';
-    const plan = SUBSCRIPTIONS[subscription] || SUBSCRIPTIONS.free;
-
-    if (req.user.queryRequest < plan.queryMax) {
-        return next();
-    }
-
-    return next(
-        new AppError(
-            `You have reached your daily query limit (${plan.queryMax} queries). Please upgrade or try again tomorrow.`,
-            403
-        )
+export const checkQueryRequest = catchAsync(async (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) return next(new AppError('Please sign in to ask a question.', 401));
+    const plan = SUBSCRIPTIONS[req.user.subscription] || SUBSCRIPTIONS.free;
+    const reserved = await User.findOneAndUpdate(
+        { _id: req.user._id, queryRequest: { $lt: plan.queryMax } },
+        { $inc: { queryRequest: 1 }, $set: { queryMax: plan.queryMax } },
+        { new: true }
     );
-};
+    if (!reserved)
+        return next(
+            new AppError(
+                `You have used your ${plan.queryMax} daily questions. Come back tomorrow or choose a larger plan.`,
+                403
+            )
+        );
+    let settled = false;
+    const settle = () => {
+        if (settled) return;
+        settled = true;
+        if (!res.locals.querySucceeded) {
+            void User.updateOne(
+                { _id: req.user!._id, lastResetDate: reserved.lastResetDate, queryRequest: { $gt: 0 } },
+                { $inc: { queryRequest: -1 } }
+            ).catch(() => {});
+        }
+    };
+    res.once('finish', settle);
+    res.once('close', settle);
+    next();
+});
 
 export const checkFileType = (req: Request, _res: Response, next: NextFunction): void => {
     if (!req.user) {

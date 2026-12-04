@@ -193,11 +193,11 @@ export function WorkspacePage() {
       />
 
       {/* Workspace Area */}
-      <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative lg:p-4 lg:gap-3">
+      <main className="workspace-main">
         <div className="hidden lg:flex items-center justify-between px-1 pb-1">
           <div>
-            <p className="text-xs text-slate-400">YOUR RESEARCH SPACE</p>
-            <h1 className="text-lg font-semibold">Read. Ask. Understand.</h1>
+            <p className="text-xs text-slate-400">WORKSPACE</p>
+            <h1 className="text-lg font-semibold">A clearer view.</h1>
           </div>
           <button className="btn btn-secondary btn-md" onClick={handleNewChat}>
             Add a source
@@ -214,14 +214,12 @@ export function WorkspacePage() {
             </button>
           </div>
         )}
-        <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden lg:rounded-2xl lg:border lg:border-white/10">
+        <div className="workspace-panes">
           {/* Document Viewer:
             - Desktop: visible flex-1
             - Mobile: visible only if mobileView === 'document' */}
           <div
-            className={`flex-1 min-w-0 h-full overflow-hidden ${
-              mobileView === "document" ? "flex" : "hidden lg:flex"
-            }`}
+            className={`source-pane ${mobileView === "document" ? "mobile-active" : ""}`}
           >
             <DocumentViewer
               key={activeChatId || "empty-workspace"}
@@ -242,11 +240,7 @@ export function WorkspacePage() {
             - Desktop: fixed/flex side panel (w-[420px] to w-[480px])
             - Mobile: visible only if mobileView === 'chat' (w-full) */}
           <div
-            className={`h-full overflow-hidden lg:w-[440px] xl:w-[480px] shrink-0 ${
-              mobileView === "chat"
-                ? "w-full flex lg:w-[400px] xl:w-[460px]"
-                : "hidden lg:flex"
-            }`}
+            className={`chat-pane ${mobileView === "chat" ? "mobile-active" : ""}`}
           >
             <ChatPanel
               key={activeChatId || "empty-chat"}

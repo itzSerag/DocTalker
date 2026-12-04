@@ -12,6 +12,7 @@ import VerifyOtpPage from "./pages/VerifyOtpPage";
 import WorkspacePage from "./pages/WorkspacePage";
 import PricingPage from "./pages/PricingPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import OAuthCallbackPage from "./pages/OAuthCallbackPage";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 export function App() {
@@ -21,6 +22,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/auth/callback" element={<OAuthCallbackPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />

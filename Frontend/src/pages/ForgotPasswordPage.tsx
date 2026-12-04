@@ -1,207 +1,139 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Mail } from "lucide-react";
-import HeroScene from "../components/3d/HeroScene";
+import { Loader2, ArrowRight } from "lucide-react";
 import { authApi } from "../api/authApi";
+import { AuthLayout } from "../components/AuthLayout";
+import { FormField } from "../components/FormField";
+import { apiError } from "../utils/apiError";
 
-export function ForgotPasswordPage() {
+export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [requested, setRequested] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
+  const [password, setPassword] = useState("");
+  const [stage, setStage] = useState<"email" | "reset" | "done">("email");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setError(null);
-    setMessage(null);
-    setLoading(true);
+    if (busy) return;
+    setBusy(true);
+    setError("");
     try {
-      if (!requested) {
-        const response = await authApi.forgotPassword(
-          email.trim().toLowerCase(),
-        );
-        setRequested(true);
-        setMessage(response.message);
+      if (stage === "email") {
+        await authApi.forgotPassword(email.trim().toLowerCase());
+        setStage("reset");
       } else {
-        if (!/^\d{6}$/.test(otp)) {
-          setError("Enter the 6-digit code from your email.");
-          return;
-        }
-        if (newPassword.length < 8) {
-          setError("Your new password must be at least 8 characters.");
-          return;
-        }
-        const response = await authApi.setNewPassword({
+        await authApi.setNewPassword({
           email: email.trim().toLowerCase(),
           otp,
-          newPassword,
+          newPassword: password,
         });
-        setRequested(false);
-        setOtp("");
-        setNewPassword("");
-        setMessage(`${response.message} You can now sign in.`);
+        setStage("done");
       }
-    } catch (cause: unknown) {
-      const response = cause as { response?: { data?: { message?: string } } };
+    } catch (err) {
       setError(
-        response.response?.data?.message ||
-          "Something went wrong. Please try again.",
+        apiError(err, "We couldn’t complete the reset. Please try again."),
       );
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
-
   return (
-    <main className="relative min-h-screen flex items-center justify-center p-4 bg-canvas font-sans antialiased">
-      <HeroScene />
-      <section className="relative z-10 w-full max-w-[420px] rounded-2xl p-8 bg-surface-0/80 backdrop-blur-2xl border border-slate-800/80 shadow-2xl">
-        <div className="w-12 h-12 rounded-xl bg-brand-600/15 border border-brand-500/20 flex items-center justify-center mb-5">
-          {requested ? (
-            <KeyRound className="text-brand-300" />
-          ) : (
-            <Mail className="text-brand-300" />
-          )}
-        </div>
-        <h1 className="text-2xl font-bold text-white tracking-tight">
-          {requested ? "Reset your password" : "Forgot your password?"}
-        </h1>
-        <p className="mt-2 mb-6 text-sm text-slate-400">
-          {requested
-            ? `Enter the 6-digit code sent to ${email} and choose a new password.`
-            : "Enter your account email and we’ll send you a reset code."}
+    <AuthLayout
+      title={
+        stage === "done"
+          ? "You’re all set."
+          : stage === "reset"
+            ? "Choose a new password."
+            : "Let’s get you back in."
+      }
+      description={
+        stage === "done"
+          ? "Your password has been updated. Use it the next time you sign in."
+          : stage === "reset"
+            ? `If an account exists for ${email}, a 6-digit code has been sent to it.`
+            : "Enter your email and we’ll send a password reset code."
+      }
+      footer={<Link to="/login">Back to sign in</Link>}
+    >
+      {error && (
+        <p className="form-alert" role="alert">
+          {error}
         </p>
-
-        {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-xl border border-rose-500/25 bg-rose-500/10 p-3 text-sm text-rose-300"
-          >
-            {error}
-          </p>
-        )}
-        {message && (
-          <p
-            role="status"
-            className="mb-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-emerald-300 flex gap-2"
-          >
-            <CheckCircle2 size={17} className="shrink-0" />
-            {message}
-          </p>
-        )}
-
-        <form onSubmit={submit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="reset-email"
-              className="mb-2 block text-xs font-semibold text-slate-300"
-            >
-              Email address
-            </label>
-            <input
-              id="reset-email"
-              aria-label="Email address"
+      )}
+      {stage === "done" ? (
+        <Link className="primary-action" to="/login">
+          Go to sign in <ArrowRight size={17} />
+        </Link>
+      ) : (
+        <form onSubmit={submit}>
+          <fieldset disabled={busy} className="form-stack">
+            <FormField
+              label="Email address"
               type="email"
+              name="email"
               autoComplete="email"
               required
+              readOnly={stage === "reset"}
+              placeholder="you@example.com"
               value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              disabled={requested}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-brand-500 disabled:text-slate-400"
-              placeholder="name@company.com"
+              onChange={(e) => setEmail(e.target.value)}
             />
-          </div>
-          {requested && (
-            <>
-              <div>
-                <label
-                  htmlFor="reset-code"
-                  className="mb-2 block text-xs font-semibold text-slate-300"
-                >
-                  Verification code
-                </label>
-                <input
-                  id="reset-code"
-                  inputMode="numeric"
+            {stage === "reset" && (
+              <>
+                <FormField
+                  label="Verification code"
+                  name="code"
                   autoComplete="one-time-code"
-                  maxLength={6}
+                  inputMode="numeric"
                   pattern="[0-9]{6}"
+                  maxLength={6}
+                  minLength={6}
                   required
+                  placeholder="6-digit code"
                   value={otp}
-                  onChange={(event) =>
-                    setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
+                  onChange={(e) =>
+                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm tracking-[0.35em] text-white outline-none focus:border-brand-500"
-                  placeholder="••••••"
                 />
-              </div>
-              <div>
-                <label
-                  htmlFor="new-password"
-                  className="mb-2 block text-xs font-semibold text-slate-300"
-                >
-                  New password
-                </label>
-                <input
-                  id="new-password"
-                  aria-label="New password"
+                <FormField
+                  label="New password"
                   type="password"
                   autoComplete="new-password"
-                  minLength={8}
                   required
-                  value={newPassword}
-                  onChange={(event) => setNewPassword(event.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950/70 px-4 py-3 text-sm text-white outline-none focus:border-brand-500"
-                  placeholder="At least 8 characters"
+                  minLength={8}
+                  maxLength={72}
+                  hint="Use 8–72 characters."
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                 />
-              </div>
-            </>
-          )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-brand-600 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-500 disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                Please wait…
               </>
-            ) : requested ? (
-              "Update password"
-            ) : (
-              "Send reset code"
             )}
-          </button>
+            <button className="primary-action" type="submit">
+              {busy ? (
+                <Loader2 className="animate-spin" size={18} />
+              ) : stage === "email" ? (
+                "Send reset code"
+              ) : (
+                "Update password"
+              )}
+            </button>
+            {stage === "reset" && (
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  setStage("email");
+                  setOtp("");
+                  setError("");
+                }}
+              >
+                Use a different email or request a new code
+              </button>
+            )}
+          </fieldset>
         </form>
-
-        {requested && (
-          <button
-            type="button"
-            onClick={() => {
-              setRequested(false);
-              setError(null);
-              setMessage(null);
-            }}
-            className="mt-4 w-full text-center text-xs font-medium text-brand-300 hover:text-white"
-          >
-            Use a different email
-          </button>
-        )}
-        <Link
-          to="/login"
-          className="mt-6 inline-flex items-center gap-2 text-xs text-slate-400 hover:text-white"
-        >
-          <ArrowLeft size={14} />
-          Back to sign in
-        </Link>
-      </section>
-    </main>
+      )}
+    </AuthLayout>
   );
 }
-
-export default ForgotPasswordPage;

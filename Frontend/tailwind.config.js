@@ -6,29 +6,29 @@ export default {
       // ─── Color Palette ────────────────────────────────────────────────────
       colors: {
         // Background hierarchy (Obsidian slate depth)
-        canvas: "#0C1416",
-        base: "#101C1F",
+        canvas: "#161b18",
+        base: "#1b211c",
         surface: {
-          0: "#152326",
-          1: "#1B2D31",
-          2: "#253A3F",
-          3: "#334D53",
+          0: "#222a23",
+          1: "#29332a",
+          2: "#344035",
+          3: "#465449",
         },
-        inp: "#0D191C",
+        inp: "#141c14",
 
         // Primary brand (Cobalt / Sapphire)
         brand: {
           50: "#F0FDFA",
           100: "#CCFBF1",
-          200: "#99F6E4",
-          300: "#99F6E4",
-          400: "#5EEAD4",
-          500: "#14B8A6",
-          600: "#0F766E",
-          700: "#115E59",
-          800: "#134E4A",
-          900: "#134E4A",
-          950: "#102D2C",
+          200: "#c3d2ad",
+          300: "#c3d2ad",
+          400: "#a6bb8e",
+          500: "#839c69",
+          600: "#60784a",
+          700: "#4d633b",
+          800: "#3a4e2d",
+          900: "#3a4e2d",
+          950: "#25341c",
         },
 
         // Editorial Accents

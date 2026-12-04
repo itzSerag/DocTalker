@@ -45,6 +45,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
     selectedIndex < 0 ? Math.max(0, citationIndex) : selectedIndex;
   const activeFile = files[activeIndex];
   const isPdf = activeFile?.FileName.toLowerCase().endsWith(".pdf");
+  const isImage = /\.(png|jpe?g|webp)$/i.test(activeFile?.FileName || "");
   const previewKey = `${chatId || ""}:${activeIndex}`;
   const [preview, setPreview] = useState<{ key: string; url: string } | null>(
     null,
@@ -65,7 +66,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   }, [citation, activeIndex]);
 
   useEffect(() => {
-    if (!chatId || !activeFile || !isPdf) return;
+    if (!chatId || !activeFile || (!isPdf && !isImage)) return;
     const controller = new AbortController();
     let objectUrl: string | null = null;
     documentApi
@@ -90,10 +91,10 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [chatId, activeIndex, activeFile, isPdf, previewKey]);
+  }, [chatId, activeIndex, activeFile, isPdf, isImage, previewKey]);
 
   return (
-    <section className="flex h-full w-full min-w-0 flex-col bg-canvas text-slate-100">
+    <section className="source-viewer">
       <header className="flex min-h-14 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-0/90 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {files.length > 1 ? (
@@ -157,22 +158,22 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         </nav>
       )}
 
-      <div ref={textRef} className="min-h-0 flex-1 overflow-auto">
+      <div ref={textRef} className="source-viewer-content">
         {isLoading ? (
           <div className="flex h-full items-center justify-center text-sm text-slate-400">
             Loading your source…
           </div>
         ) : !activeFile ? (
-          <div className="flex h-full min-h-80 flex-col items-center justify-center px-8 text-center">
+          <div className="source-empty">
             <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl border border-brand-400/20 bg-brand-500/10 text-brand-300">
               <FileText size={23} />
             </div>
             <h3 className="text-base font-semibold">
-              Bring your research into focus
+              A place for your sources.
             </h3>
             <p className="mt-2 max-w-sm text-sm leading-6 text-slate-400">
-              Upload a document, add a web source, or start a folder chat. Your
-              actual source and its extracted text will appear here.
+              Add a document, a link, or an image. Your source stays here while
+              you explore it in the conversation.
             </p>
             <button
               onClick={onAddSource}
@@ -181,15 +182,23 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
               Add your first source
             </button>
           </div>
-        ) : isPdf ? (
+        ) : isPdf || isImage ? (
           previewUrl ? (
             <div className="relative h-full w-full bg-canvas flex flex-col">
-              <iframe
-                key={`${previewUrl}:${citation?.page || 1}`}
-                src={`${previewUrl}#page=${citation?.page || 1}&toolbar=1&navpanes=0&view=FitH`}
-                title={activeFile.FileName}
-                className="h-full w-full flex-1 border-0"
-              />
+              {isImage ? (
+                <img
+                  src={previewUrl}
+                  alt={activeFile.FileName}
+                  className="source-image"
+                />
+              ) : (
+                <iframe
+                  key={`${previewUrl}:${citation?.page || 1}`}
+                  src={`${previewUrl}#page=${citation?.page || 1}&toolbar=1&navpanes=0&view=FitH`}
+                  title={activeFile.FileName}
+                  className="h-full w-full flex-1 border-0"
+                />
+              )}
             </div>
           ) : (
             <div className="flex h-full min-h-80 flex-col items-center justify-center gap-3 text-sm text-slate-400">
@@ -202,12 +211,12 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
             </div>
           )
         ) : activeFile.Chunks?.length ? (
-          <article className="mx-auto max-w-3xl space-y-4 px-5 py-8 sm:px-10">
+          <article className="source-paper">
             {activeFile.Chunks.map((chunk, index) => (
               <section
                 data-page={chunk.pageNumber}
                 key={`${chunk.fileName || activeFile.FileName}-${index}`}
-                className="rounded-xl border border-white/10 bg-white/[0.025] p-5 sm:p-6"
+                className="source-paper-section"
               >
                 <div className="mb-3 flex items-center justify-between gap-3 text-[11px] uppercase tracking-[0.14em] text-slate-500">
                   <span>{chunk.fileName || activeFile.FileName}</span>
@@ -217,9 +226,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
                     <span>Excerpt {index + 1}</span>
                   )}
                 </div>
-                <p className="whitespace-pre-wrap text-sm leading-7 text-slate-200">
-                  {chunk.rawText}
-                </p>
+                <p className="source-paper-text">{chunk.rawText}</p>
               </section>
             ))}
           </article>

@@ -8,12 +8,12 @@ export const chatCheck = async (req: Request, _res: Response, next: NextFunction
 
     const chatId = req.body?.chatId || req.params?.id;
 
-    if (!chatId) {
+    if (typeof chatId !== 'string' || !chatId) {
         return next(new AppError('Chat ID is required', 400));
     }
 
     const userChats = req.user.chats || [];
-    const found = userChats.some((id) => id.toString() === chatId.toString());
+    const found = userChats.some((id) => id.toString() === chatId);
 
     if (found) {
         return next();

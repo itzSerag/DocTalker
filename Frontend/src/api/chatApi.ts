@@ -1,3 +1,4 @@
+import type { ModelType } from "./models";
 import apiClient from "./client";
 
 export interface CitationItem {
@@ -45,7 +46,7 @@ export interface QueryResponse {
 export interface SendQueryOptions {
   chatId: string;
   query: string;
-  modelType?: "openai" | "gemini-text";
+  modelType?: ModelType;
 }
 
 export const chatApi = {
@@ -85,14 +86,14 @@ export const chatApi = {
   sendQuery: async (
     chatIdOrOptions: string | SendQueryOptions,
     queryText?: string,
-    modelType: "openai" | "gemini-text" = "openai",
+    modelType: ModelType = "gemini-text",
   ) => {
     const payload =
       typeof chatIdOrOptions === "object"
         ? {
             chatId: chatIdOrOptions.chatId,
             query: chatIdOrOptions.query,
-            modelType: chatIdOrOptions.modelType || "openai",
+            modelType: chatIdOrOptions.modelType || "gemini-text",
           }
         : {
             chatId: chatIdOrOptions,
@@ -110,7 +111,7 @@ export const chatApi = {
   streamQuery: async (
     chatId: string,
     queryText: string,
-    modelType: "openai" | "gemini-text" = "openai",
+    modelType: ModelType = "gemini-text",
     signal?: AbortSignal,
   ) => {
     // We use native fetch to handle the stream

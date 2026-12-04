@@ -83,7 +83,7 @@ export const paymentSuccess = catchAsync(async (req: Request, res: Response, nex
     // A checkout return can be replayed; never extend its original entitlement.
     const purchasedAt = payment.createdAt?.getTime() || Date.now();
 
-    let queryMax = 50;
+    let queryMax = 10;
     let maxUploadRequest = 5;
 
     if (subscription === 'Gold') {

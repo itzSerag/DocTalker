@@ -11,10 +11,10 @@ const PLANS = [
     price: 0,
     duration: "No payment needed",
     features: [
-      "50 questions per day",
+      "10 questions per day",
       "5 file uploads per day",
       "PDF documents",
-      "Web and YouTube sources",
+      "Web, YouTube, and image OCR",
     ],
   },
   {
@@ -80,14 +80,11 @@ export function PricingCards() {
   return (
     <>
       {error && (
-        <p
-          role="alert"
-          className="mb-5 rounded-xl bg-red-500/10 p-3 text-sm text-red-200"
-        >
+        <p role="alert" className="form-alert">
           {error}
         </p>
       )}
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="pricing-grid">
         {PLANS.map((plan) => {
           const current = user?.subscription === plan.id;
           const unavailable =
@@ -97,24 +94,22 @@ export function PricingCards() {
           return (
             <article
               key={plan.id}
-              className={`flex flex-col rounded-2xl border p-6 ${plan.id === "Gold" ? "border-brand-400/50 bg-brand-500/10" : "border-white/10 bg-surface-0"}`}
+              className={`plan-card ${plan.id === "Gold" ? "featured-plan" : ""}`}
             >
-              <p className="text-xs uppercase tracking-widest text-brand-300">
+              <span className="eyebrow">
                 {plan.id === "Gold"
-                  ? "For everyday research"
+                  ? "For your everyday reading"
                   : plan.id === "free"
-                    ? "Start exploring"
-                    : "Room to do more"}
-              </p>
-              <h3 className="mt-4 text-xl">{plan.name}</h3>
-              <p className="mt-5 text-4xl font-semibold text-white">
-                ${plan.price}
-              </p>
-              <p className="mt-2 text-sm text-slate-400">{plan.duration}</p>
-              <ul className="my-7 flex-1 space-y-3 text-sm text-slate-300">
+                    ? "A place to start"
+                    : "For a growing library"}
+              </span>
+              <h3>{plan.name}</h3>
+              <p className="plan-price">${plan.price}</p>
+              <p className="plan-duration">{plan.duration}</p>
+              <ul>
                 {plan.features.map((feature) => (
-                  <li key={feature} className="flex gap-2">
-                    <Check size={16} className="shrink-0 text-brand-300" />
+                  <li key={feature}>
+                    <Check size={15} />
                     {feature}
                   </li>
                 ))}
@@ -126,27 +121,32 @@ export function PricingCards() {
                     ? navigate(isAuthenticated ? "/app" : "/signup")
                     : void subscribe(plan.id)
                 }
-                className={`btn btn-md w-full ${plan.id === "Gold" ? "btn-primary" : "btn-secondary"}`}
+                className={
+                  plan.id === "Gold" ? "primary-action" : "plan-secondary"
+                }
               >
                 {pending === plan.id ? (
-                  <Loader2 size={15} className="animate-spin" />
+                  <Loader2 className="animate-spin" size={16} />
                 ) : null}
                 {current
-                  ? "Current plan"
+                  ? "Your current plan"
                   : unavailable
                     ? "Included in your plan"
                     : plan.id === "free"
                       ? "Start free"
                       : `Choose ${plan.name}`}
-                {!unavailable && !pending && <ArrowRight size={14} />}
+                {!unavailable && !pending && <ArrowRight size={15} />}
               </button>
             </article>
           );
         })}
       </div>
-      <p className="mt-5 text-center text-xs text-slate-400">
-        One-time payment for paid plans. Up to 50 MB per file, with 20 files per
-        upload.
+      <p className="plans-note">
+        Paid plans are a one-time payment for the access period shown. All plans
+        support Gemini Flash and Hydrogen. Other models are coming soon.
+      </p>
+      <p className="plans-note">
+        Up to 50 MB per file · Up to 20 files per upload · Questions reset daily
       </p>
     </>
   );

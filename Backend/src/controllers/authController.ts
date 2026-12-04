@@ -1,3 +1,6 @@
+import { randomBytes, createHash } from 'crypto';
+import OAuthTicket from '../models/OAuthTicket';
+import { googleConfigured } from '../config/oauth';
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import passport from 'passport';
@@ -28,12 +31,15 @@ export const signup = catchAsync(async (req: Request, res: Response, next: NextF
         return next(new AppError('Please provide firstName, email, and password', 400));
     }
 
-    if (typeof firstName !== 'string' || firstName.trim().length < 3) {
-        return next(new AppError('First name must be at least 3 characters long', 400));
+    if (typeof firstName !== 'string' || !firstName.trim() || firstName.trim().length > 60) {
+        return next(new AppError('Enter a first name of up to 60 characters.', 400));
+    }
+    if (lastName !== undefined && (typeof lastName !== 'string' || lastName.trim().length > 60)) {
+        return next(new AppError('Last name must be 60 characters or fewer.', 400));
     }
 
-    if (typeof password !== 'string' || password.length < 8) {
-        return next(new AppError('Password must be at least 8 characters long', 400));
+    if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+        return next(new AppError('Password must be at least 8 characters and no more than 72 UTF-8 bytes.', 400));
     }
 
     if (!validateEmail(email)) {
@@ -373,21 +379,29 @@ export const resetPassword = catchAsync(async (req: Request, res: Response, next
 
 // Google Auth Handlers
 export const googleAuth = (req: Request, res: Response, next: NextFunction) => {
-    passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next);
+    if (!googleConfigured())
+        return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?authError=unavailable`);
+    passport.authenticate('google', { scope: ['profile', 'email'], session: false })(req, res, next);
 };
 
 export const googleAuthCallback = (req: Request, res: Response, next: NextFunction) => {
-    passport.authenticate('google', { session: false }, (err: any, user: any) => {
+    passport.authenticate('google', { session: false }, async (err: any, user: any) => {
         if (err || !user) {
-            return res.redirect('/api/user/auth/google/failure');
+            return res.redirect(`${process.env.FRONTEND_URL || 'http://localhost:5173'}/login?authError=google`);
         }
 
-        const token = generateToken({ _id: user._id });
-        setAuthCookie(res, token);
-
-        // Redirect to frontend app
-        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-        return res.redirect(`${frontendUrl}/app`);
+        try {
+            const code = randomBytes(32).toString('hex');
+            await OAuthTicket.create({
+                codeHash: createHash('sha256').update(code).digest('hex'),
+                userId: user._id,
+                expiresAt: new Date(Date.now() + 60000),
+            });
+            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+            return res.redirect(`${frontendUrl}/auth/callback#code=${code}`);
+        } catch (error) {
+            return next(error);
+        }
     })(req, res, next);
 };
 
@@ -424,3 +438,20 @@ export default {
     googleAuthFailure,
     googleAuthSuccess,
 };
+
+export const exchangeGoogleCode = catchAsync(async (req: Request, res: Response) => {
+    const { code } = req.body;
+    if (typeof code !== 'string' || !/^[a-f0-9]{64}$/.test(code))
+        throw new AppError('This sign-in link is invalid. Please try Google sign-in again.', 400);
+    const ticket = await OAuthTicket.findOneAndDelete({
+        codeHash: createHash('sha256').update(code).digest('hex'),
+        expiresAt: { $gt: new Date() },
+    });
+    if (!ticket) throw new AppError('This sign-in link has expired or was already used. Please sign in again.', 401);
+    const user = await User.findById(ticket.userId).select('-password');
+    if (!user) throw new AppError('Account not found. Please sign up again.', 401);
+    const token = generateToken({ _id: user._id });
+    setAuthCookie(res, token);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ status: 'success', token, user });
+});

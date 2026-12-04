@@ -1,3 +1,9 @@
+import { MODELS, type ModelType } from "../api/models";
+import { Popover } from "./Popover";
+import {
+  popoverPosition,
+  type PopoverPosition,
+} from "../utils/popoverPosition";
 import { renderMarkdown } from "../utils/renderMarkdown";
 import React, {
   useState,
@@ -13,6 +19,8 @@ import {
   FileText,
   Globe,
   Video,
+  Image,
+  LockKeyhole,
   Loader2,
   Copy,
   Check,
@@ -33,11 +41,6 @@ interface ChatPanelProps {
   onJumpToPage: (page: number, fileName?: string) => void;
   className?: string;
 }
-
-const MODEL_OPTIONS = [
-  { id: "openai", label: "OpenAI", badge: "Text" },
-  { id: "gemini-text", label: "Gemini", badge: "Text" },
-];
 
 interface MessageBubbleProps {
   msg: ChatMessage;
@@ -82,7 +85,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
       {/* Bubble Content */}
       <div
-        className={`flex flex-col gap-1.5 max-w-[85%] ${isUser ? "items-end" : "items-start"}`}
+        className={`flex flex-col gap-1.5 min-w-0 max-w-[88%] ${isUser ? "items-end" : "items-start"}`}
       >
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-medium text-slate-400">
@@ -90,14 +93,18 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
           </span>
           {msg.model && !isUser && (
             <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-surface-2/80 text-slate-400 border border-white/5">
-              {msg.model === "openai" ? "GPT-4o" : "Gemini"}
+              {msg.model === "openai"
+                ? "OpenAI · previous model"
+                : msg.model === "gemini-hydrogen"
+                  ? "Gemini Hydrogen"
+                  : "Gemini 3.8 Flash"}
             </span>
           )}
         </div>
 
         {/* Text Container */}
         <div
-          className={`text-sm leading-relaxed rounded-2xl ${
+          className={`break-words text-sm leading-relaxed rounded-2xl ${
             isUser
               ? "bg-surface-2/90 border border-white/10 text-slate-100 px-4 py-3 rounded-tr-xs shadow-sm"
               : isError
@@ -201,9 +208,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   );
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [selectedModel, setSelectedModel] = useState("openai");
-  const [showModelMenu, setShowModelMenu] = useState(false);
-  const [showAttachMenu, setShowAttachMenu] = useState(false);
+  const [selectedModel, setSelectedModel] = useState<ModelType>("gemini-text");
+  const [showModelMenu, setShowModelMenu] = useState<PopoverPosition | null>(
+    null,
+  );
+  const [showAttachMenu, setShowAttachMenu] = useState<PopoverPosition | null>(
+    null,
+  );
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const requestRef = useRef<AbortController | null>(null);
@@ -273,7 +284,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       const response = await chatApi.streamQuery(
         chatId,
         text,
-        selectedModel as "openai" | "gemini-text",
+        selectedModel,
         controller.signal,
       );
       if (!response.body) throw new Error("No response stream available.");
@@ -346,70 +357,75 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   };
 
-  const activeModel =
-    MODEL_OPTIONS.find((m) => m.id === selectedModel) || MODEL_OPTIONS[0];
+  const activeModel = MODELS.find((m) => m.id === selectedModel) || MODELS[0];
 
   return (
-    <div
-      className={`flex flex-col h-full min-w-0 bg-surface-0 border-l border-white/[0.08] ${className}`}
-    >
+    <div className={`chat-panel ${className}`}>
       {/* ── Top Bar ── */}
-      <div className="flex items-center justify-between px-4 h-14 shrink-0 border-b border-white/[0.08] bg-surface-0/90 backdrop-blur-sm">
+      <div className="chat-panel-header">
         <div className="flex items-center gap-2.5">
-          <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+          <div className="w-1.5 h-1.5 rounded-full bg-brand-400" />
           <span className="text-xs font-semibold tracking-tight text-slate-200">
             Ask your sources
           </span>
         </div>
 
-        {/* Model Selector Dropdown */}
-        <div className="relative">
+        <div>
           <button
-            onClick={() => setShowModelMenu((v) => !v)}
-            className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-surface-1 border border-white/10 text-slate-300 hover:text-white hover:border-white/20 transition-all"
+            onClick={(event) =>
+              setShowModelMenu(
+                showModelMenu
+                  ? null
+                  : popoverPosition(event.currentTarget, "down"),
+              )
+            }
+            className="model-trigger"
             id="btn-model-selector"
+            aria-haspopup="menu"
+            aria-expanded={!!showModelMenu}
+            aria-controls="model-menu"
           >
             <span>{activeModel.label}</span>
-            <ChevronDown
-              size={12}
-              className={`transition-transform duration-200 text-slate-400 ${showModelMenu ? "rotate-180" : ""}`}
-            />
+            <ChevronDown size={14} />
           </button>
-
           {showModelMenu && (
-            <>
-              <div
-                className="fixed inset-0 z-30"
-                onClick={() => setShowModelMenu(false)}
-              />
-              <div className="absolute right-0 top-full mt-1.5 z-40 w-52 rounded-xl bg-surface-1 border border-white/15 p-1 shadow-2xl backdrop-blur-lg">
-                {MODEL_OPTIONS.map((m) => (
-                  <button
-                    key={m.id}
-                    onClick={() => {
-                      setSelectedModel(m.id);
-                      setShowModelMenu(false);
-                    }}
-                    className={`flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs transition-colors ${
-                      m.id === selectedModel
-                        ? "bg-brand-500/15 text-brand-200 font-semibold"
-                        : "text-slate-300 hover:bg-white/5 hover:text-white"
-                    }`}
-                  >
-                    <span>{m.label}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-slate-400">
-                      {m.badge}
-                    </span>
-                  </button>
-                ))}
+            <Popover
+              id="model-menu"
+              position={showModelMenu}
+              onClose={() => setShowModelMenu(null)}
+              label="Choose an AI model"
+            >
+              <p className="popover-heading">Choose your assistant</p>
+              {MODELS.map((model) => (
+                <button
+                  role="menuitem"
+                  key={model.id}
+                  onClick={() => {
+                    setSelectedModel(model.id);
+                    setShowModelMenu(null);
+                  }}
+                  className="model-option"
+                >
+                  <span>
+                    <strong>{model.label}</strong>
+                    <small>{model.description}</small>
+                  </span>
+                  {selectedModel === model.id && <Check size={17} />}
+                </button>
+              ))}
+              <div className="coming-soon-models">
+                <LockKeyhole size={14} />
+                <span>
+                  OpenAI & other models <small>Coming soon</small>
+                </span>
               </div>
-            </>
+            </Popover>
           )}
         </div>
       </div>
 
       {/* ── Message Feed ── */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+      <div className="chat-feed">
         {chatId && loadingHistory ? (
           <div className="flex flex-col items-center justify-center h-full text-center p-6 space-y-3">
             <Loader2 className="w-5 h-5 animate-spin text-brand-400" />
@@ -492,7 +508,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       {/* ── Input Area ── */}
-      <div className="p-4 shrink-0 border-t border-white/[0.08] bg-surface-0/60 backdrop-blur-sm">
+      <div className="chat-composer">
         <div className="relative rounded-2xl border border-white/10 bg-surface-1/80 shadow-lg focus-within:border-brand-500/60 focus-within:ring-1 focus-within:ring-brand-500/20 transition-all">
           <textarea
             aria-label="Ask a question about your sources"
@@ -504,76 +520,73 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             rows={2}
             placeholder={
               chatId
-                ? "Ask anything about this document… (Enter to send, Shift+Enter for newline)"
+                ? "Ask a question about your sources…"
                 : "Upload or select a document to start asking questions…"
             }
-            className="w-full bg-transparent resize-none border-none outline-none px-4 pt-3.5 pb-2 text-xs leading-relaxed text-slate-100 placeholder:text-slate-500"
+            className="chat-question"
             style={{ maxHeight: "140px", minHeight: "52px" }}
           />
 
           {/* Action Toolbar Inside Box */}
           <div className="flex items-center justify-between px-3 pb-2.5 pt-1">
-            {/* Attachment popover toggle */}
-            <div className="relative">
+            <div>
               <button
                 type="button"
-                onClick={() => setShowAttachMenu((v) => !v)}
-                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs text-slate-400 hover:text-slate-200 hover:bg-white/5 transition"
-                title="Add sources to workspace"
+                className="source-trigger"
+                aria-haspopup="menu"
+                aria-expanded={!!showAttachMenu}
+                aria-controls="source-menu"
+                onClick={(event) =>
+                  setShowAttachMenu(
+                    showAttachMenu
+                      ? null
+                      : popoverPosition(event.currentTarget, "up"),
+                  )
+                }
               >
-                <Paperclip size={13} />
-                <span className="text-[11px]">Attach Source</span>
+                <Paperclip size={16} /> Add source
               </button>
-
               {showAttachMenu && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setShowAttachMenu(false)}
-                  />
-                  <div className="absolute left-0 bottom-full mb-2 z-40 w-48 rounded-xl bg-surface-1 border border-white/15 p-1.5 shadow-2xl backdrop-blur-lg">
+                <Popover
+                  id="source-menu"
+                  position={showAttachMenu}
+                  onClose={() => setShowAttachMenu(null)}
+                  label="Add a source"
+                >
+                  <p className="popover-heading">Bring something to read</p>
+                  {[
+                    { id: "file" as const, label: "Document", Icon: FileText },
+                    {
+                      id: "folder" as const,
+                      label: "Multiple documents",
+                      Icon: FileText,
+                    },
+                    { id: "web" as const, label: "Web link", Icon: Globe },
+                    {
+                      id: "youtube" as const,
+                      label: "YouTube video",
+                      Icon: Video,
+                    },
+                    {
+                      id: "ocr" as const,
+                      label: "Image or handwritten note",
+                      Icon: Image,
+                    },
+                  ].map(({ id, label, Icon }) => (
                     <button
+                      role="menuitem"
+                      key={id}
+                      className="source-option"
                       onClick={() => {
-                        setShowAttachMenu(false);
-                        onOpenUploadModal("file");
+                        setShowAttachMenu(null);
+                        onOpenUploadModal(id);
                       }}
-                      className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition"
                     >
-                      <FileText size={13} className="text-brand-400" />
-                      <span>Upload PDF</span>
+                      <Icon size={17} />
+                      {label}
                     </button>
-                    <button
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        onOpenUploadModal("folder");
-                      }}
-                      className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition"
-                    >
-                      <FileText size={13} className="text-amber-400" />
-                      <span>Folder Chat (Multi-PDF)</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        onOpenUploadModal("web");
-                      }}
-                      className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition"
-                    >
-                      <Globe size={13} className="text-emerald-400" />
-                      <span>Scrape Web URL</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowAttachMenu(false);
-                        onOpenUploadModal("youtube");
-                      }}
-                      className="flex items-center gap-2.5 w-full px-2.5 py-2 rounded-lg text-xs text-slate-300 hover:bg-white/5 hover:text-white transition"
-                    >
-                      <Video size={13} className="text-rose-400" />
-                      <span>YouTube Transcript</span>
-                    </button>
-                  </div>
-                </>
+                  ))}
+                </Popover>
               )}
             </div>
 
@@ -585,7 +598,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               <button
                 onClick={handleSend}
                 disabled={!input.trim() || loading || loadingHistory}
-                className="flex items-center justify-center h-7 w-7 rounded-lg bg-brand-600 hover:bg-brand-500 text-white disabled:opacity-30 disabled:cursor-not-allowed shadow-sm transition"
+                className="send-question"
                 id="btn-send-message"
                 title="Send query"
               >

@@ -1,580 +1,287 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  ArrowUpRight,
   FileText,
   Globe,
+  Image,
   Video,
-  PenTool,
-  Sparkles,
-  ChevronRight,
+  Plus,
+  Check,
+  Search,
+  Send,
   Menu,
   X,
-  Layers,
+  ChevronDown,
 } from "lucide-react";
-import { PricingCards } from "../components/PricingCards";
-import HeroScene from "../components/3d/HeroScene";
+import { Brand } from "../components/Brand";
 
-interface ModalityDemo {
-  id: "pdf" | "youtube" | "handwritten" | "web";
-  title: string;
-  icon: React.ElementType;
-  color: string;
-  badge: string;
-  sourceTitle: string;
-  sourcePreview: string;
-  sampleQuestion: string;
-  sampleAnswer: string;
-  citations: Array<{ page: string; text: string }>;
-}
-
-const DEMOS: ModalityDemo[] = [
-  {
-    id: "pdf",
-    title: "PDF & Research Papers",
-    icon: FileText,
-    color: "#60A5FA",
-    badge: "Vector Cosine Search",
-    sourceTitle: "Quarterly_Financial_Report_Q3.pdf",
-    sourcePreview:
-      "Section 4.2: Operating margins expanded by 14.8% YoY driven by enterprise adoption and automated procurement workflows across APAC regions...",
-    sampleQuestion: "What drove the operating margin expansion in APAC?",
-    sampleAnswer:
-      "Operating margins expanded by 14.8% year-over-year primarily due to increased enterprise customer adoption and streamlined automated procurement workflows across Asia-Pacific.",
-    citations: [
-      { page: "p. 14", text: "APAC Procurement Workflow Analysis" },
-      { page: "p. 18", text: "Consolidated Balance Sheets" },
-    ],
-  },
-  {
-    id: "youtube",
-    title: "YouTube Video Lectures",
-    icon: Video,
-    color: "#F59E0B",
-    badge: "Timestamped Transcripts",
-    sourceTitle: "Stanford_CS229_Lecture_04.mp4",
-    sourcePreview:
-      "[04:12] Today we're deriving the gradient of logistic loss...\n[12:45] Notice how the sigmoid saturation curve affects backprop gradients...",
-    sampleQuestion:
-      "At what point does the lecturer explain sigmoid saturation?",
-    sampleAnswer:
-      "The lecturer explains sigmoid saturation at [12:45], demonstrating how extreme input values shrink gradients during backpropagation and slow down gradient descent.",
-    citations: [
-      { page: "12:45", text: "Sigmoid saturation & backprop mechanics" },
-      { page: "18:20", text: "Comparison with ReLU activations" },
-    ],
-  },
-  {
-    id: "handwritten",
-    title: "Handwritten Notes & OCR",
-    icon: PenTool,
-    color: "#34D399",
-    badge: "Multimodal Vision OCR",
-    sourceTitle: "Meeting_Whiteboard_Synthesis.png",
-    sourcePreview:
-      "Sprint Goal: Transition embeddings to OpenAI text-embedding-3-small.\n- Action Item: Serag to verify S3 bucket key permissions\n- Target deployment: Friday 18:00 UTC",
-    sampleQuestion: "Who is responsible for the S3 bucket key verification?",
-    sampleAnswer:
-      "According to the whiteboard notes, Serag is assigned to verify the S3 bucket key permissions before the target deployment scheduled for Friday at 18:00 UTC.",
-    citations: [
-      { page: "Whiteboard #1", text: "Action items & owner assignments" },
-    ],
-  },
-  {
-    id: "web",
-    title: "Live Web Articles",
-    icon: Globe,
-    color: "#A78BFA",
-    badge: "Cheerio DOM Scraper",
-    sourceTitle: "https://stripe.com/docs/payments/api",
-    sourcePreview:
-      "Payment Intents encapsulate the complete lifecycle of customer checkout, handling SCA 3D Secure challenges automatically...",
-    sampleQuestion: "How do Payment Intents handle 3D Secure authentication?",
-    sampleAnswer:
-      "Payment Intents automatically trigger dynamic Strong Customer Authentication (SCA) and 3D Secure modal flows when required by European banking regulations.",
-    citations: [{ page: "API Doc", text: "Authentication & SCA Flows" }],
-  },
-];
-
-export const LandingPage: React.FC = () => {
-  const [activeDemo, setActiveDemo] = useState<ModalityDemo>(DEMOS[0]);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+export default function LandingPage() {
+  const [menu, setMenu] = useState(false);
   return (
-    <div className="min-h-screen bg-canvas text-slate-100 selection:bg-brand-500/30 selection:text-white">
-      {/* ─── Top Navigation ──────────────────────────────────── */}
-      <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-brand-600 to-brand-400 text-white shadow-brand-sm">
-              <Layers size={18} />
-            </div>
-            <span className="text-base font-bold tracking-tight text-white">
-              Doc<span className="text-brand-400">Talker</span>
-            </span>
+    <div className="marketing-page">
+      <header className="site-header">
+        <Brand />
+        <nav className={menu ? "site-navigation open" : "site-navigation"}>
+          <a href="#how-it-works" onClick={() => setMenu(false)}>
+            How it works
+          </a>
+          <a href="#sources" onClick={() => setMenu(false)}>
+            Your sources
+          </a>
+          <Link to="/pricing">Pricing</Link>
+        </nav>
+        <div className="site-header-actions">
+          <Link to="/login">Sign in</Link>
+          <Link className="site-button" to="/signup">
+            Start for free <ArrowUpRight size={15} />
           </Link>
-
-          {/* Desktop Nav */}
-          <nav className="hidden items-center gap-8 md:flex">
-            <a
-              href="#capabilities"
-              className="text-sm font-medium text-slate-400 transition hover:text-slate-200"
-            >
-              Capabilities
-            </a>
-            <a
-              href="#interactive-demo"
-              className="text-sm font-medium text-slate-400 transition hover:text-slate-200"
-            >
-              Examples
-            </a>
-            <a
-              href="#how-it-works"
-              className="text-sm font-medium text-slate-400 transition hover:text-slate-200"
-            >
-              How It Works
-            </a>
-            <a
-              href="#pricing"
-              className="text-sm font-medium text-slate-400 transition hover:text-slate-200"
-            >
-              Pricing
-            </a>
-          </nav>
-
-          <div className="hidden items-center gap-3 md:flex">
-            <Link
-              to="/login"
-              className="px-4 py-2 text-sm font-medium text-slate-300 transition hover:text-white"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/signup"
-              className="btn btn-primary btn-md shadow-brand-sm"
-            >
-              <span>Get Started</span>
-              <ArrowRight size={14} />
-            </Link>
-          </div>
-
-          {/* Mobile hamburger */}
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 text-slate-400 md:hidden hover:text-white"
-            aria-label="Toggle menu"
-          >
-            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
         </div>
-
-        {/* Mobile dropdown */}
-        {mobileMenuOpen && (
-          <div className="border-b border-white/[0.08] bg-base px-6 py-4 md:hidden">
-            <div className="flex flex-col gap-3">
-              <a
-                href="#capabilities"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 text-sm text-slate-300"
-              >
-                Capabilities
-              </a>
-              <a
-                href="#interactive-demo"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 text-sm text-slate-300"
-              >
-                Live Demo
-              </a>
-              <a
-                href="#pricing"
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-1 text-sm text-slate-300"
-              >
-                Pricing
-              </a>
-              <div className="mt-2 flex flex-col gap-2 pt-2 border-t border-white/[0.08]">
-                <Link
-                  to="/login"
-                  className="w-full py-2 text-center text-sm font-medium text-slate-300"
-                >
-                  Sign In
-                </Link>
-                <Link
-                  to="/signup"
-                  className="btn btn-primary btn-md w-full justify-center"
-                >
-                  Get Started Free
-                </Link>
-              </div>
-            </div>
-          </div>
-        )}
+        <button
+          className="site-menu-toggle"
+          onClick={() => setMenu(!menu)}
+          aria-label={menu ? "Close navigation" : "Open navigation"}
+          aria-expanded={menu}
+        >
+          {menu ? <X size={22} /> : <Menu size={22} />}
+        </button>
       </header>
-
-      {/* ─── Hero Section with 3D Canvas ─────────────────────── */}
-      <section className="relative overflow-hidden pt-20 pb-28 md:pt-28 md:pb-36">
-        <HeroScene />
-
-        {/* Ambient atmospheric glows */}
-        <div className="pointer-events-none absolute -top-24 left-1/2 -z-10 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-brand-600/15 blur-[120px]" />
-        <div className="pointer-events-none absolute top-48 right-10 -z-10 h-72 w-72 rounded-full bg-amber-500/10 blur-[100px]" />
-
-        <div className="relative mx-auto max-w-4xl px-6 text-center">
-          {/* Badge */}
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-400/25 bg-brand-500/10 px-3.5 py-1 text-xs font-semibold text-brand-300 backdrop-blur-sm">
-            <Sparkles size={12} className="text-amber-400" />
-            <span>A calmer way to work with your sources</span>
-          </div>
-
-          {/* Headline */}
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-6xl md:text-7xl">
-            Less searching. <br />
-            <span className="bg-gradient-to-r from-brand-300 via-brand-400 to-amber-300 bg-clip-text text-transparent">
-              More understanding.
+      <main>
+        <section className="landing-hero">
+          <div className="hero-copy">
+            <span className="eyebrow">
+              <span className="tiny-dot" /> For the things you actually need to
+              read
             </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg sm:leading-8">
-            Upload dense PDFs, paste YouTube lecture URLs, import web articles,
-            or snap handwritten meeting notes. Chat with pinpoint footnotes that
-            help you check the original source.
-          </p>
-
-          {/* CTA Group */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              to="/signup"
-              className="btn btn-primary btn-lg shadow-brand-md px-7 py-3 text-sm font-semibold"
-            >
-              <span>Launch Workspace Free</span>
-              <ArrowRight size={16} />
-            </Link>
-            <a
-              href="#interactive-demo"
-              className="btn btn-secondary btn-lg border-white/10 bg-surface-1/60 px-6 py-3 text-sm font-medium backdrop-blur-sm hover:bg-surface-2"
-            >
-              <span>Explore example conversations</span>
-            </a>
-          </div>
-
-          <p className="mt-4 text-xs text-slate-500">
-            No credit card required · 50 complimentary vector queries included
-          </p>
-        </div>
-      </section>
-
-      {/* ─── Capabilities Overview (The 4 Modalities) ─────────── */}
-      <section
-        id="capabilities"
-        className="py-20 border-t border-white/[0.06] bg-base/50"
-      >
-        <div className="mx-auto max-w-7xl px-6 sm:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-400">
-              Unrivaled Versatility
+            <h1>
+              Find the answer.
+              <br />
+              <em>Keep the context.</em>
+            </h1>
+            <p>
+              Your documents have a lot to say. Ask a question, untangle an
+              idea, or find a passage — with the original source right beside
+              you.
+            </p>
+            <div className="hero-actions">
+              <Link to="/signup" className="site-button large">
+                Try DocTalker free <ArrowRight size={18} />
+              </Link>
+              <a href="#how-it-works" className="hero-secondary">
+                Take a closer look <span>↓</span>
+              </a>
+            </div>
+            <span className="hero-note">
+              10 questions a day. No credit card. Just a place to start.
             </span>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Four Superpowers in a Single Workspace
-            </h2>
-            <p className="mt-3 text-sm text-slate-400">
-              DocTalker breaks the limits of standard PDF readers by accepting
-              virtually any knowledge source.
+          </div>
+          <div className="hero-margin-note">
+            <span>01 / A clearer way to read</span>
+            <p>
+              Less time
+              <br />
+              looking.
+              <br />
+              <strong>
+                More time
+                <br />
+                thinking.
+              </strong>
             </p>
           </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {DEMOS.map((demo) => {
-              const Icon = demo.icon;
-              return (
-                <div
-                  key={demo.id}
-                  onClick={() => {
-                    setActiveDemo(demo);
-                    document
-                      .getElementById("interactive-demo")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="group relative cursor-pointer rounded-2xl border border-white/[0.08] bg-surface-0/60 p-6 transition-all duration-200 hover:-translate-y-1 hover:border-brand-400/40 hover:bg-surface-1/80 hover:shadow-lg"
-                >
-                  <div
-                    className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl transition group-hover:scale-105"
-                    style={{ background: `${demo.color}18`, color: demo.color }}
-                  >
-                    <Icon size={24} />
-                  </div>
-                  <span className="inline-block mb-2 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    {demo.badge}
-                  </span>
-                  <h3 className="text-base font-semibold text-white group-hover:text-brand-300">
-                    {demo.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                    {demo.id === "pdf" &&
-                      "Index multi-hundred page documents with vector embeddings and instant page footnotes."}
-                    {demo.id === "youtube" &&
-                      "Turn available video transcripts into searchable text."}
-                    {demo.id === "handwritten" &&
-                      "Vision AI reads whiteboards, handwritten meeting notes, and formulas."}
-                    {demo.id === "web" &&
-                      "Paste URLs to scrape clean article text, bypassing ads and cookie banners."}
-                  </p>
-                  <div className="mt-4 flex items-center gap-1 text-xs font-semibold text-brand-400 opacity-0 transition group-hover:opacity-100">
-                    <span>Try demo</span>
-                    <ChevronRight size={14} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── Interactive Live Demo Stage ─────────────────────── */}
-      <section
-        id="interactive-demo"
-        className="py-24 border-t border-white/[0.06]"
-      >
-        <div className="mx-auto max-w-6xl px-6 sm:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                Example conversations
-              </span>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                See what a conversation could look like
-              </h2>
-            </div>
-
-            {/* Modality switcher tabs */}
-            <div className="flex flex-wrap gap-2 p-1.5 rounded-xl border border-white/10 bg-surface-0/80">
-              {DEMOS.map((demo) => (
-                <button
-                  key={demo.id}
-                  onClick={() => setActiveDemo(demo)}
-                  className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                    activeDemo.id === demo.id
-                      ? "bg-brand-600 text-white shadow-brand-sm"
-                      : "text-slate-400 hover:text-white hover:bg-white/5"
-                  }`}
-                >
-                  <demo.icon size={14} />
-                  <span>{demo.title.split(" ")[0]}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Interactive Stage Canvas */}
-          <div className="overflow-hidden rounded-2xl border border-white/10 bg-base shadow-2xl">
-            {/* Window chrome header */}
-            <div className="flex items-center justify-between border-b border-white/[0.08] bg-canvas px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-red-500/80" />
-                <span className="h-3 w-3 rounded-full bg-amber-500/80" />
-                <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
-                <span className="ml-3 text-xs font-mono text-slate-500">
-                  Illustrative example · sample content
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-slate-400 bg-surface-1 px-2 py-0.5 rounded border border-white/5">
-                  Dual-Engine: OpenAI + Gemini
-                </span>
-              </div>
-            </div>
-
-            {/* Split Pane Demo Layout */}
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.08]">
-              {/* Left Pane: Document Source Preview */}
-              <div className="p-6 sm:p-8 bg-surface-0/40">
-                <div className="flex items-center justify-between pb-4 mb-4 border-b border-white/[0.06]">
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className="p-2 rounded-lg"
-                      style={{
-                        background: `${activeDemo.color}20`,
-                        color: activeDemo.color,
-                      }}
-                    >
-                      <activeDemo.icon size={16} />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-white truncate max-w-[200px]">
-                        {activeDemo.sourceTitle}
-                      </h4>
-                      <span className="text-[10px] text-slate-400">
-                        {activeDemo.badge}
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-2xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                    ● Processed
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-white/5 bg-canvas/70 p-5 font-mono text-xs leading-relaxed text-slate-300 whitespace-pre-wrap min-h-[220px]">
-                  {activeDemo.sourcePreview}
-                </div>
-              </div>
-
-              {/* Right Pane: Conversation & Grounded Footnotes */}
-              <div className="p-6 sm:p-8 flex flex-col justify-between bg-surface-0/70">
-                <div className="space-y-4">
-                  {/* User message */}
-                  <div className="flex justify-end">
-                    <div className="max-w-[85%] rounded-2xl rounded-tr-xs bg-brand-600 px-4 py-2.5 text-xs text-white shadow-sm">
-                      {activeDemo.sampleQuestion}
-                    </div>
-                  </div>
-
-                  {/* Assistant response */}
-                  <div className="flex justify-start">
-                    <div className="max-w-[95%] rounded-2xl rounded-tl-xs border border-white/[0.08] bg-surface-1 p-4 text-xs leading-relaxed text-slate-200">
-                      <p>{activeDemo.sampleAnswer}</p>
-
-                      {/* Footnote citations */}
-                      <div className="mt-4 pt-3 border-t border-white/[0.08]">
-                        <span className="text-2xs font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                          Verified Sources & Footnotes
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          {activeDemo.citations.map((c, i) => (
-                            <span
-                              key={i}
-                              className="citation-chip cursor-pointer"
-                              title={c.text}
-                            >
-                              <FileText size={10} />
-                              <span>{c.page}</span>
-                              <span className="text-slate-400 font-normal">
-                                · {c.text}
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Simulated prompt box */}
-                <div className="mt-6 flex items-center justify-between rounded-xl border border-white/10 bg-canvas px-3.5 py-2.5 text-xs text-slate-500">
-                  <span>Ask anything about this {activeDemo.id}...</span>
-                  <div className="flex items-center gap-1.5 text-2xs font-mono text-brand-400">
-                    <span>Return ↵</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ─── How It Works Workflow ───────────────────────────── */}
-      <section
-        id="how-it-works"
-        className="py-24 border-t border-white/[0.06] bg-base/40"
-      >
-        <div className="mx-auto max-w-7xl px-6 sm:px-8">
-          <div className="text-center max-w-xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand-400">
-              From source to insight
+        </section>
+        <section
+          className="product-example"
+          aria-label="Example DocTalker workspace"
+        >
+          <div className="example-topbar">
+            <Brand light />
+            <span>Workspace preview · illustrative content</span>
+            <span className="example-status">
+              <span className="tiny-dot" /> Gemini 3.8 Flash
             </span>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Find answers. Keep the context.
+          </div>
+          <div className="example-workspace">
+            <aside className="example-library">
+              <span>YOUR SOURCES</span>
+              <button disabled>
+                <Plus size={14} /> Add source
+              </button>
+              <div>
+                <FileText size={16} />
+                <span>The city & its spaces.pdf</span>
+              </div>
+              <p>
+                <Search size={14} /> Search your reading
+              </p>
+            </aside>
+            <article className="example-document">
+              <div className="example-document-toolbar">
+                <FileText size={15} /> The city & its spaces{" "}
+                <small>Page 04</small>
+              </div>
+              <div className="example-paper">
+                <span>FIELD NOTES / URBAN DESIGN</span>
+                <h2>
+                  A city is more than
+                  <br />
+                  its buildings.
+                </h2>
+                <p>
+                  The spaces between buildings shape the way people experience a
+                  city. A shaded square, a place to sit, or a safe route home
+                  can make a neighborhood feel like it belongs to everyone.
+                </p>
+                <mark>
+                  Good public spaces invite people to stay, meet, and take part
+                  in everyday life.
+                </mark>
+                <p>
+                  The most useful measure of a place is often the simplest: do
+                  people choose to spend time there?
+                </p>
+                <span className="example-paper-page">04</span>
+              </div>
+            </article>
+            <div className="example-chat">
+              <header>
+                <span>Conversation</span>
+                <span>
+                  Gemini Flash <ChevronDown size={12} />
+                </span>
+              </header>
+              <div className="example-question">
+                What makes a good public space?
+              </div>
+              <div className="example-answer">
+                <span className="answer-label">DOCTALKER</span>
+                <p>
+                  A good public space gives people a reason to stay. In these
+                  notes, that means shade, places to sit, safe access, and room
+                  to connect with others.
+                </p>
+                <span className="example-citation">
+                  <FileText size={12} /> The city & its spaces · p. 4
+                </span>
+              </div>
+              <div className="example-compose">
+                Ask a follow-up…
+                <Send size={15} />
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="how-it-works" className="how-section">
+          <div className="section-intro">
+            <span className="eyebrow">
+              From a stack of reading to a clear idea
+            </span>
+            <h2>
+              Work through it.
+              <br />
+              <em>Don’t just scroll through it.</em>
             </h2>
           </div>
-
-          <div className="grid gap-8 md:grid-cols-3">
+          <div className="how-grid">
             {[
               {
-                step: "01",
-                title: "Bring your sources",
-                desc: "Documents, YouTube videos, and photos are cleaned, tokenized, and split into overlapping semantic chunks.",
+                n: "01",
+                title: "Bring what you’re reading",
+                text: "A report, a paper, lecture notes, or an article. Add the source you want to understand.",
               },
               {
-                step: "02",
-                title: "Find the relevant passages",
-                desc: "High-dimensional embeddings index every sentence into cosine similarity vectors for ultra-fast retrieval.",
+                n: "02",
+                title: "Ask the useful questions",
+                text: "Get the main idea, compare details, or ask about the part that doesn’t quite make sense.",
               },
               {
-                step: "03",
-                title: "Ask and explore",
-                desc: "State-of-the-art LLMs synthesize answers strictly constrained to top matching chunks, citing exact page numbers.",
+                n: "03",
+                title: "Go back to the evidence",
+                text: "Follow source excerpts back to your document. Keep your own judgment in the conversation.",
               },
-            ].map((st) => (
-              <div
-                key={st.step}
-                className="relative rounded-2xl border border-white/[0.08] bg-surface-0/50 p-8 transition hover:border-white/20 hover:bg-surface-0"
-              >
-                <span className="font-mono text-4xl font-extrabold text-brand-500/30">
-                  {st.step}
+            ].map((step) => (
+              <article key={step.n}>
+                <span>{step.n}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+        <section className="sources-section" id="sources">
+          <div>
+            <span className="eyebrow">
+              Your reading comes in different forms
+            </span>
+            <h2>
+              One quiet workspace.
+              <br />
+              <em>All your starting points.</em>
+            </h2>
+            <p>Switch between sources without switching the way you work.</p>
+            <Link to="/signup" className="inline-link">
+              Bring your first source <ArrowUpRight size={17} />
+            </Link>
+          </div>
+          <div className="source-formats">
+            {[
+              {
+                Icon: FileText,
+                title: "Documents",
+                text: "PDFs, with more file formats on paid plans",
+              },
+              {
+                Icon: Globe,
+                title: "Web articles",
+                text: "Public webpages, without the extra tabs",
+              },
+              {
+                Icon: Video,
+                title: "YouTube lectures",
+                text: "Available transcripts, ready for your questions",
+              },
+              {
+                Icon: Image,
+                title: "Notes & images",
+                text: "Turn readable handwriting into searchable text",
+              },
+            ].map(({ Icon, title, text }) => (
+              <div key={title}>
+                <Icon size={23} strokeWidth={1.4} />
+                <span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
                 </span>
-                <h3 className="mt-4 text-base font-bold text-white">
-                  {st.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                  {st.desc}
-                </p>
+                <Check size={16} />
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ─── Pricing Section ─────────────────────────────────── */}
-      <section id="pricing" className="py-24 border-t border-white/[0.06]">
-        <div className="mx-auto max-w-7xl px-6 sm:px-8">
-          <div className="text-center max-w-xl mx-auto mb-16">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
-              Plans that fit your research
-            </span>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-4xl">
-              Simple, Predictable Plans
-            </h2>
-            <p className="mt-3 text-sm text-slate-400">
-              Start free today and upgrade as your document library grows.
-            </p>
-          </div>
-
-          <PricingCards />
-        </div>
-      </section>
-
-      {/* ─── Footer ──────────────────────────────────────────── */}
-      <footer className="border-t border-white/[0.08] bg-canvas py-12">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-6 sm:flex-row sm:px-8">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-white">
-              <Layers size={14} />
-            </div>
-            <span className="text-sm font-bold text-white">DocTalker</span>
-            <span className="text-xs text-slate-500">
-              © {new Date().getFullYear()} DocTalker Systems. All rights
-              reserved.
-            </span>
-          </div>
-
-          <div className="flex items-center gap-6 text-xs text-slate-400">
-            <Link to="/login" className="hover:text-white transition">
-              Sign In
-            </Link>
-            <Link to="/signup" className="hover:text-white transition">
-              Create Account
-            </Link>
-            <a href="#capabilities" className="hover:text-white transition">
-              Modalities
-            </a>
-            <a href="#pricing" className="hover:text-white transition">
-              Pricing
-            </a>
-          </div>
-        </div>
+        </section>
+        <section className="landing-cta">
+          <span className="eyebrow">
+            Start with something you’re curious about
+          </span>
+          <h2>
+            A good question
+            <br />
+            <em>changes the reading.</em>
+          </h2>
+          <Link to="/signup" className="site-button large">
+            Create your free workspace <ArrowRight size={18} />
+          </Link>
+          <p>10 free questions a day · More models coming soon</p>
+        </section>
+      </main>
+      <footer className="site-footer">
+        <Brand />
+        <span>Made for a little more understanding.</span>
+        <nav>
+          <Link to="/pricing">Plans</Link>
+          <Link to="/login">Sign in</Link>
+          <span>© {new Date().getFullYear()} DocTalker</span>
+        </nav>
       </footer>
     </div>
   );
-};
-
-export default LandingPage;
+}

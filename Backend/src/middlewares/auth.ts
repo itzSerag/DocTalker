@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import AppError from '../utils/appError';
+import { SUBSCRIPTIONS } from './isAuthorized';
 
 interface DecodedToken {
     _id: string;
@@ -45,9 +46,15 @@ export const auth = async (req: Request, _res: Response, next: NextFunction): Pr
             user.subscription_Expires_Date < new Date()
         ) {
             user.subscription = 'free';
-            user.queryMax = 50;
+            user.queryMax = 10;
             user.maxUploadRequest = 5;
             user.subscription_Expires_Date = null;
+            await user.save({ validateBeforeSave: false });
+        }
+        const plan = SUBSCRIPTIONS[user.subscription] || SUBSCRIPTIONS.free;
+        if (user.queryMax !== plan.queryMax || user.maxUploadRequest !== plan.maxUploadRequest) {
+            user.queryMax = plan.queryMax;
+            user.maxUploadRequest = plan.maxUploadRequest;
             await user.save({ validateBeforeSave: false });
         }
 

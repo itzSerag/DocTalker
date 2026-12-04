@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { once, EventEmitter } from 'node:events';
 import type { Request, RequestHandler, Response } from 'express';
 import type Stripe from 'stripe';
 import { App } from '../src/app';
@@ -18,6 +18,16 @@ import { validateCheckout } from '../src/utils/validateCheckout';
 import { publicUrl, isPublicAddress } from '../src/utils/publicUrl';
 import { readEvents } from '../../Frontend/src/utils/eventStream';
 import { renderMarkdown } from '../../Frontend/src/utils/renderMarkdown';
+import User from '../src/models/User';
+import { SUBSCRIPTIONS, checkQueryRequest } from '../src/middlewares/isAuthorized';
+import { resolveModel, providerError } from '../src/config/ai';
+import { googleCallbackUrl } from '../src/config/oauth';
+import { retrieveSources } from '../src/services/retrieval';
+import { getEmbeddings } from '../src/services/embeddings';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+import type { IDocumentRecord } from '../src/models/Document';
+import OAuthTicket from '../src/models/OAuthTicket';
+import { exchangeGoogleCode } from '../src/controllers/authController';
 
 const user = { _id: '507f1f77bcf86cd799439011', chats: [], subscription: 'free' };
 type InvokeResult = { statusCode?: number };
@@ -55,6 +65,172 @@ test('invalid chat name is a validation error', async () => {
     assert.equal((await invoke(createChat, { chatName: { bad: true } })).statusCode, 400);
 });
 
+test('free accounts have exactly ten questions and unsupported models cannot reach a provider', async () => {
+    assert.equal(SUBSCRIPTIONS.free.queryMax, 10);
+    assert.equal(new User({ firstName: 'Reader', email: 'reader@example.test' }).queryMax, 10);
+    assert.equal(resolveModel(), 'gemini-3.8-flash');
+    assert.equal(resolveModel('gemini-hydrogen'), 'gemini-4-hydrogen');
+    for (const modelType of ['openai', 'gpt-4o', 'gemini-4-carbon', '__proto__']) {
+        assert.throws(() => resolveModel(modelType));
+        assert.equal((await invoke(handler, { query: 'A valid question', chatId: 'chat', modelType })).statusCode, 400);
+    }
+    assert.equal(providerError({ status: 429 }).statusCode, 429);
+});
+
+test('quota reservation enforces ten atomically and refunds failed answers', async () => {
+    let count = 9;
+    const date = new Date();
+    let refunds = 0;
+    const reserve = mock.method(User, 'findOneAndUpdate', async (filter: { queryRequest: { $lt: number } }) => {
+        assert.equal(filter.queryRequest.$lt, 10);
+        if (count >= 10) return null;
+        count++;
+        return { lastResetDate: date };
+    });
+    const refund = mock.method(User, 'updateOne', async () => {
+        count--;
+        refunds++;
+        return {};
+    });
+    const request = { user } as unknown as Request;
+    const response = Object.assign(new EventEmitter(), { locals: {} }) as unknown as Response;
+    try {
+        await new Promise<void>((resolve) =>
+            checkQueryRequest(request, response, (error) => {
+                assert.equal(error, undefined);
+                resolve();
+            })
+        );
+        assert.equal(count, 10);
+        const denied = await invoke(checkQueryRequest, {});
+        assert.equal(denied.statusCode, 403);
+        response.emit('finish');
+        response.emit('close');
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(refunds, 1);
+        assert.equal(count, 9);
+    } finally {
+        reserve.mock.restore();
+        refund.mock.restore();
+    }
+});
+
+test('successful answers keep their quota reservation', async () => {
+    const reserve = mock.method(User, 'findOneAndUpdate', async () => ({ lastResetDate: new Date() }));
+    const refund = mock.method(User, 'updateOne', async () => {
+        throw new Error('Success must not refund');
+    });
+    const response = Object.assign(new EventEmitter(), { locals: { querySucceeded: true } }) as unknown as Response;
+    try {
+        await new Promise<void>((resolve) =>
+            checkQueryRequest({ user } as unknown as Request, response, () => resolve())
+        );
+        response.emit('finish');
+        response.emit('close');
+        assert.equal(refund.mock.callCount(), 0);
+    } finally {
+        reserve.mock.restore();
+        refund.mock.restore();
+    }
+});
+
+test('Google callback resolves the literal environment placeholder', () => {
+    const base = process.env.BASE_URL,
+        callback = process.env.GOOGLE_CALLBACK_URL;
+    try {
+        process.env.BASE_URL = 'https://api.example.test';
+        process.env.GOOGLE_CALLBACK_URL = '${BASE_URL}/api/user/auth/google/callback';
+        assert.equal(googleCallbackUrl(), 'https://api.example.test/api/user/auth/google/callback');
+        delete process.env.GOOGLE_CALLBACK_URL;
+        assert.equal(googleCallbackUrl(), 'https://api.example.test/api/user/auth/google/callback');
+    } finally {
+        if (base === undefined) delete process.env.BASE_URL;
+        else process.env.BASE_URL = base;
+        if (callback === undefined) delete process.env.GOOGLE_CALLBACK_URL;
+        else process.env.GOOGLE_CALLBACK_URL = callback;
+    }
+});
+
+test('Google handoff codes are hashed, checked for expiry, and usable once', async () => {
+    let consumed = false;
+    const secret = process.env.JWT_SECRET_KEY;
+    process.env.JWT_SECRET_KEY = 'local-test-signing-secret';
+    const tickets = mock.method(
+        OAuthTicket,
+        'findOneAndDelete',
+        async (filter: { codeHash: string; expiresAt: { $gt: Date } }) => {
+            assert.notEqual(filter.codeHash, 'a'.repeat(64));
+            assert.ok(filter.expiresAt.$gt instanceof Date);
+            if (consumed) return null;
+            consumed = true;
+            return { userId: user._id };
+        }
+    );
+    const users = mock.method(
+        User,
+        'findById',
+        () => ({ select: async () => ({ ...user, isVerified: true }) }) as never
+    );
+    const exchange = () =>
+        new Promise<{ token?: string; statusCode?: number }>((resolve) => {
+            const response = { cookie: () => {}, setHeader: () => {}, json: resolve };
+            exchangeGoogleCode(
+                { body: { code: 'a'.repeat(64) } } as Request,
+                response as unknown as Response,
+                (error) => resolve(error as { statusCode?: number })
+            );
+        });
+    try {
+        assert.ok((await exchange()).token);
+        assert.equal((await exchange()).statusCode, 401);
+    } finally {
+        tickets.mock.restore();
+        users.mock.restore();
+        if (secret === undefined) delete process.env.JWT_SECRET_KEY;
+        else process.env.JWT_SECRET_KEY = secret;
+    }
+});
+
+test('indexing uses Google embeddings even when an OpenAI key exists', async () => {
+    const key = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'synthetic-test-key';
+    const google = mock.method(GoogleGenerativeAI.prototype, 'getGenerativeModel', (options: { model: string }) => {
+        assert.equal(options.model, 'gemini-embedding-001');
+        return {
+            batchEmbedContents: async (request: { requests: unknown[] }) => ({
+                embeddings: request.requests.map(() => ({ values: [0.1, 0.2, 0.3] })),
+            }),
+        } as never;
+    });
+    try {
+        assert.deepEqual(await getEmbeddings(['First passage', 'Second passage']), [
+            [0.1, 0.2, 0.3],
+            [0.1, 0.2, 0.3],
+        ]);
+    } finally {
+        google.mock.restore();
+        if (key === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = key;
+    }
+});
+
+test('legacy OpenAI document text remains searchable without a provider request', async () => {
+    const document = {
+        Files: [
+            {
+                FileName: 'notes.pdf',
+                Chunks: [
+                    { rawText: 'Operating costs increased by 12%.', pageNumber: 2, embeddings: [1, 0] },
+                    { rawText: 'Public spaces need shade and seating.', pageNumber: 4, embeddings: [0, 1] },
+                ],
+            },
+        ],
+    } as IDocumentRecord;
+    const sources = await retrieveSources(document, 'What are the operating costs?');
+    assert.equal(sources[0].pageNumber, 2);
+    assert.equal(sources[0].fileName, 'notes.pdf');
+});
+
 test('query endpoints reject blank and non-string questions', async () => {
     for (const endpoint of [handler, streamHandler]) {
         for (const query of ['   ', {}, 'a'.repeat(10001)]) {
@@ -83,14 +259,15 @@ test('checkout requires a completed payment with matching owner, plan, currency,
         amount_total: 2900,
     } as unknown as Stripe.Checkout.Session;
     assert.equal(validateCheckout(session, payment), 'Gold');
-    for (const patch of [
+    const invalidChanges: Partial<Stripe.Checkout.Session>[] = [
         { payment_status: 'unpaid' },
         { status: 'open' },
         { currency: 'eur' },
         { amount_total: 1 },
         { client_reference_id: 'someone-else' },
         { metadata: { subscription_name: 'Premium', userId: user._id } },
-    ]) {
+    ];
+    for (const patch of invalidChanges) {
         assert.throws(() => validateCheckout({ ...session, ...patch }, payment));
     }
 });

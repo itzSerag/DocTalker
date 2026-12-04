@@ -13,9 +13,11 @@ import {
     googleAuthCallback,
     googleAuthSuccess,
     googleAuthFailure,
+    exchangeGoogleCode,
 } from '../controllers/authController';
 import { me, updateUser, deleteUser, sendTestMarketingEmail } from '../controllers/userController';
 import { auth } from '../middlewares/auth';
+import { googleConfigured } from '../config/oauth';
 
 const router = Router();
 
@@ -61,6 +63,8 @@ router.get('/logout', logOut);
 
 // Google OAuth
 router.get('/auth/google', googleAuth);
+router.get('/auth/providers', (_req, res) => res.json({ google: googleConfigured() }));
+router.post('/auth/google/exchange', authLimiter, exchangeGoogleCode);
 router.get('/auth/google/callback', googleAuthCallback);
 router.get('/auth/google/success', googleAuthSuccess);
 router.get('/auth/google/failure', googleAuthFailure);
